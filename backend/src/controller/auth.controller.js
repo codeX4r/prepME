@@ -293,7 +293,7 @@ async function logoutUserController(req, res) {
             httpOnly: true,
             secure: process.env.NODE_ENV === "production",
             sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-            partitioned: proess.env.NODE_ENV === "production",
+            partitioned: process.env.NODE_ENV === "production",
         })
 
         // user.refreshToken = null;

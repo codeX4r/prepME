@@ -15,6 +15,7 @@ const Auth = () => {
     const [password, setPassword] = useState("");
     const [authMode, setAuthMode] = useState("login");
     const [error, setError] = useState("");
+    const [buttonText, setButtonText] = useState("Sign up")
     // const [user, setUser] = useState({})
 
     const isValidEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
@@ -47,7 +48,8 @@ const Auth = () => {
         if (authMode === "register") {
             try {
                 await handleRegister(username.trim(), email.trim(), password);
-                navigate("/prepME");
+                setButtonText("Check Email for Verification")
+
             } catch (err) {
                 setError(err?.response?.data?.message || "Registration failed");
             }
@@ -74,11 +76,11 @@ const Auth = () => {
                 navigate("/prepME");
                 // console.log("After navigate");
             } catch (error) {
-                console.log(error);
+                // console.log(error);
 
             }
         },
-        onError: () => console.log("Google login failed")
+        onError: () => { /* console.log("Google login failed") */ }
     })
 
     return (
@@ -262,9 +264,7 @@ const Auth = () => {
                                 className="mt-1 w-full py-2.5 rounded-xl text-sm font-bold transition-all duration-200 hover:opacity-90 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
                                 style={{ background: "linear-gradient(135deg,#06b6d4,#3b82f6)", color: "#0a0f1e" }}
                             >
-                                {loading
-                                    ? (authMode === "login" ? "Logging in..." : "Signing up...")
-                                    : (authMode === "login" ? "Log in" : "Sign up")}
+                                {loading ? authMode === "login" ? "Logging in..." : "Signing up..." : authMode === "register" ? buttonText : "Login"}
                             </button>
 
                             {/* Auth options*/}
@@ -287,7 +287,7 @@ const Auth = () => {
                             </button>
                             <button
                                 type="button"
-                                onClick={() => console.log("github")}
+                                onClick={() => { }}
                                 className="flex-1 flex items-center justify-center gap-2.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 hover:opacity-90 active:scale-[0.98]"
                                 style={{ background: "rgba(15,23,42,0.7)", border: "1px solid rgba(51,65,85,0.7)", color: "#e2e8f0" }}
                             >

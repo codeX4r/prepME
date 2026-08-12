@@ -7,6 +7,7 @@ import InterviewReport from "./features/interview/pages/InterviewReport.jsx";
 import { LandingPage } from "./features/interview/pages/landing.jsx";
 import { VerifyEmailPage } from "./features/auth/pages/VerifyEmailPage.jsx";
 import { ForgotPassword } from "./features/auth/pages/ForgotPassword.jsx";
+import { ResetPassword } from "./features/auth/pages/ResetPassword.jsx";
 
 export const router = createBrowserRouter([
     {
@@ -20,6 +21,11 @@ export const router = createBrowserRouter([
     {
         path: "/forgot-password",
         element: <ForgotPassword />,
+
+    },
+    {
+        path: "/forgot-password/:token",
+        element: <ResetPassword />
     },
     {
         element: (

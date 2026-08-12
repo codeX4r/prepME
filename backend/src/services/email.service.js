@@ -4,11 +4,9 @@ const brevo = new BrevoClient({
     apiKey: process.env.BREVO_API_KEY,
 });
 
-import { verifyEmailTemplate } from "../templates/verifyEmail.template.js"
+export const sendEmail = async ({ template, to, subject, url }) => {
 
-export const sendEmail = async ({ to, subject, url }) => {
-
-    console.log("Sending verification email...");
+    // console.log("Sending verification email...");
 
     return await brevo.transactionalEmails.sendTransacEmail({
         sender: {
@@ -24,6 +22,6 @@ export const sendEmail = async ({ to, subject, url }) => {
 
         subject,
 
-        htmlContent: verifyEmailTemplate(url),
+        htmlContent: template(url),
     });
 };

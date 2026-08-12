@@ -8,7 +8,7 @@ async function connectToDB() {
 
     try {
         await mongoose.connect(mongoUri)
-        console.log("Connected to database.")
+        // console.log("Connected to database.")
     } catch (error) {
         console.error("Database connection error:", error)
         throw error

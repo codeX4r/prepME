@@ -7,4 +7,6 @@ emailRouter.get("/verify-email/:token", emailController.verifyEmailToken)
 
 emailRouter.post("/forgot-password", emailController.forgotPassword)
 
+emailRouter.post("/forgot-password/:token", emailController.VerifyforgotPasswordToken)
+
 module.exports = emailRouter;

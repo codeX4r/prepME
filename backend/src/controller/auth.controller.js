@@ -9,7 +9,7 @@ const crypto = require("crypto")
 const JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET
 
 const { sendEmail } = require("../services/email.service.js")
-
+const { verifyEmailTemplate } = require("../templates/verifyEmail.template.js")
 
 const getJwtSecretKey = () => {
     if (!JWT_ACCESS_SECRET) {
@@ -84,7 +84,7 @@ function sendToken(res, name, token, maxAge) {
 
 async function registerUserController(req, res) {
     try {
-        // console.log("registerUserController req.body:", req.body)
+
         const { username, email, password } = req.body;
         const validationError = validateRegisterData({ username, email, password })
         if (validationError) {
@@ -124,21 +124,23 @@ async function registerUserController(req, res) {
         sendToken(res, "accessToken", accessToken, 15 * 60 * 1000)
 
         // email verification token
+
         const emailVerificationToken = crypto.randomBytes(32).toString("hex")
         const hashedToken = crypto.createHash("sha256").update(emailVerificationToken).digest("hex")
         user.emailVerificationToken = hashedToken
         user.emailVerificationExpiry = new Date(Date.now() + 15 * 60 * 1000)
         await user.save()
 
+        // email
         const verificationUrl = `${process.env.CLIENT_URL}/verify-email/${emailVerificationToken}`
 
         const subject = "Verify your email"
 
-        console.log("Verification URL:", verificationUrl);
+        // console.log("Verification URL:", verificationUrl);
 
-        await sendEmail({ to: email, subject, url: verificationUrl })
+        await sendEmail({ template: verifyEmailTemplate, to: email, subject, url: verificationUrl })
 
-        console.log("Email sent successfully");
+        // console.log("Email sent successfully");
 
         res.status(201).json({
             message: "User registered successfully, Please Verify your email",
@@ -213,7 +215,7 @@ async function googleLoginController(req, res) {
         const googleResponse = await axios.get("https://www.googleapis.com/oauth2/v2/userinfo", {
             headers: { Authorization: `Bearer ${tokens.access_token}`, }
         })
-        console.log(googleResponse.data)
+        // console.log(googleResponse.data)
         const googleUser = googleResponse.data
         if (!googleUser.verified_email) throw new Error("the user is not verified by google")
 
@@ -253,7 +255,7 @@ async function googleLoginController(req, res) {
             })
 
         } catch (error) {
-            console.log(error);
+            // console.log(error);
         }
 
 

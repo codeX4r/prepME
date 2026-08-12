@@ -45,8 +45,8 @@ const userSchema = new mongoose.Schema({
         type: String,
         default: null
     },
-    verificationToken: String,
-    verificationTokenExpires: Date
+    resetToken: String,
+    resetTokenExpires: Date
 });
 
 const userModel = mongoose.model("User", userSchema)

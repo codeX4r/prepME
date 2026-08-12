@@ -32,7 +32,7 @@ export async function logout() {
         return response.data
 
     } catch (err) {
-        console.log(err);
+        // console.log(err);
         throw err
     }
 }
@@ -42,18 +42,16 @@ export async function getme() {
     try {
         const response = await api.get("/api/auth/get-me")
         return response.data
-
     } catch (err) {
-        console.log(err);
+        // console.log(err);
         throw err
-
     }
 }
 
 // posting Google Auth Code to server for access
 export const googleLoginApi = (code) => {
     return api.post("/api/auth/google", { code })
-}
+};
 
 api.interceptors.response.use(
 
@@ -94,5 +92,12 @@ api.interceptors.response.use(
 // token from backend
 export const getEmailVerificationToken = () => {
     return api.get("/api/email/verify-email/:token")
+};
 
-}
+export const forgotPasswordApi = email => {
+    return api.post("/api/email/forgot-password", { email: email })
+};
+
+export const newPasswordApi = (password, token) => {
+    return api.post("/api/email/forgot-password/:token", { "password": password, "token": token })
+};

@@ -29,13 +29,11 @@ export const Resumeform = () => {
         setFormError("")
 
         const allowedTypes = [
-            "application/pdf",
-            "application/msword",
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            "application/pdf"
         ]
 
         if (!allowedTypes.includes(file.type)) {
-            setFormError("Only PDF, DOC, or DOCX files are allowed.")
+            setFormError("Only PDFfiles are allowed.")
             return
         }
 

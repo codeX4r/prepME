@@ -47,7 +47,7 @@ const apiResponseSchema = {
         },
         skillGaps: {
             type: Type.ARRAY,
-            description: "List of skill gaps in the candidate's profile",
+            description: "List of skill gaps in the candidate's profile with respect to job description",
             items: {
                 type: Type.OBJECT,
                 properties: {

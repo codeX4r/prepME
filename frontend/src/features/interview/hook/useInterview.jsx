@@ -89,7 +89,7 @@ export const UseInterview = () => {
 
         } catch (error) {
 
-            console.log(error)
+            // console.log(error)
 
             throw error
 
@@ -105,7 +105,7 @@ export const UseInterview = () => {
             const response = await getInterviewReportById(interviewId)
             setReport(response.interviewReport)
         } catch (error) {
-            console.log(error);
+            // console.log(error);
         } finally {
             setLoading(false)
         }
@@ -118,7 +118,7 @@ export const UseInterview = () => {
             setReports(response.interviewReports)
 
         } catch (error) {
-            console.log(error);
+            // console.log(error);
         } finally {
             setLoading(false)
         }
@@ -150,7 +150,7 @@ export const UseInterview = () => {
             }
             return response.interviewReport
         } catch (error) {
-            console.log(error)
+            // console.log(error)
             // revert optimistic change
             setReport(previous)
             throw error

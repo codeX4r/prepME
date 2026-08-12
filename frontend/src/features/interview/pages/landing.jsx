@@ -324,7 +324,7 @@ export function LandingPage() {
                         <a className="nav-link" href="#how">How it works</a>
                         <a className="nav-link" href="#testimonials">Reviews</a>
                     </div>
-                    {/* 
+                    {/*
                     <button className="btn-primary text-sm px-5 py-2.5" onClick={() => navigate("/auth")}>
                         Get started
                     </button> */}

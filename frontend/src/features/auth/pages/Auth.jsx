@@ -285,14 +285,14 @@ const Auth = () => {
                             >
                                 <FcGoogle size={20} /> Google
                             </button>
-                            <button
+                            {/* <button
                                 type="button"
                                 onClick={() => { }}
                                 className="flex-1 flex items-center justify-center gap-2.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 hover:opacity-90 active:scale-[0.98]"
                                 style={{ background: "rgba(15,23,42,0.7)", border: "1px solid rgba(51,65,85,0.7)", color: "#e2e8f0" }}
                             >
                                 <FaGithub size={20} /> GitHub
-                            </button>
+                            </button> */}
                         </div>
                     </div>
                 </div>

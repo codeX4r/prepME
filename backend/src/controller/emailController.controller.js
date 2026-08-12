@@ -92,7 +92,6 @@ async function forgotPassword(req, res) {
     }
 }
 
-
 async function VerifyforgotPasswordToken(req, res) {
 
     const { password, token } = req.body

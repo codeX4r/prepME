@@ -179,34 +179,7 @@ npm run dev
 
 ---
 
-# 🔑 Environment Variables
 
-Create a `.env` file inside the `backend` folder.
-
-```env
-PORT=
-
-MONGODB_URI=
-
-CLIENT_URL=
-
-ACCESS_TOKEN_SECRET=
-ACCESS_TOKEN_EXPIRY=
-
-REFRESH_TOKEN_SECRET=
-REFRESH_TOKEN_EXPIRY=
-
-GEMINI_API_KEY=
-
-BREVO_SMTP_HOST=
-BREVO_SMTP_PORT=
-BREVO_SMTP_LOGIN=
-BREVO_SMTP_PASSWORD=
-
-MAIL_FROM=
-```
-
----
 
 # 📌 Development Status
 
@@ -227,7 +200,7 @@ MAIL_FROM=
 | Personalized Preparation Roadmap | ✅ |
 | Progress Tracking | ✅ |
 | Refresh Token Authentication | ✅ |
-| Forgot Password | 🚧 |
+| Forgot Password | ✅ |
 | GitHub OAuth Authentication | 🚧 |
 | AI Mock Interview | ⏳ |
 | ATS Resume Optimization | ⏳ |
@@ -251,7 +224,7 @@ MAIL_FROM=
 - [x] Personalized Preparation Roadmap
 - [x] Progress Tracking
 - [x] Refresh Token Authentication
-- [ ] Forgot Password
+- [x] Forgot Password
 - [ ] GitHub OAuth
 - [ ] AI Mock Interview
 - [ ] ATS Optimization

@@ -27,8 +27,6 @@ async function verifyEmailToken(req, res) {
             });
         }
 
-        console.log(user)
-
         user.isEmailVerified = true;
         user.emailVerificationToken = null;
         user.emailVerificationExpiry = null;
@@ -96,17 +94,11 @@ async function VerifyforgotPasswordToken(req, res) {
 
     const { password, token } = req.body
 
-    console.log(token);
-    console.log(password);
-
     try {
         const hashedToken = crypto.createHash("sha256").update(token).digest("hex")
-        console.log("hashedToken :", hashedToken);
 
         const user = await userModel.findOne({ resetToken: hashedToken })
         if (!user) return res.status(400).json({ success: false, message: "invalid request ! Try again" })
-
-        console.log(user.username)
 
         if (user.resetTokenExpires < Date.now()) return res.status(400).json({ success: false, message: "invalid Token" })
 

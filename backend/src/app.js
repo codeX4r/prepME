@@ -8,8 +8,8 @@ const authRouter = require("./router/auth.routes.js")
 const interviewRouter = require("./router/interview.routes.js")
 const emailRouter = require('./router/email.routes.js')
 
-const clientOrigin = process.env.CLIENT_URL || "http://localhost:5173"
-console.log(clientOrigin)
+const clientOrigin = process.env.CLIENT_URL
+
 app.disable("x-powered-by")
 
 if (process.env.NODE_ENV === "production") {

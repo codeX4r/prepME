@@ -16,6 +16,7 @@ const Auth = () => {
     const [authMode, setAuthMode] = useState("login");
     const [error, setError] = useState("");
     const [buttonText, setButtonText] = useState("Sign up")
+    const [submitted, setSubmitted] = useState(false);
     // const [user, setUser] = useState({})
 
     const isValidEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
@@ -260,7 +261,7 @@ const Auth = () => {
                             {/* Submit */}
                             <button
                                 type="submit"
-                                disabled={loading}
+                                // disabled={loading}
                                 className="mt-1 w-full py-2.5 rounded-xl text-sm font-bold transition-all duration-200 hover:opacity-90 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
                                 style={{ background: "linear-gradient(135deg,#06b6d4,#3b82f6)", color: "#0a0f1e" }}
                             >

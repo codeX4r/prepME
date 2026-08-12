@@ -99,5 +99,5 @@ export const forgotPasswordApi = email => {
 };
 
 export const newPasswordApi = (password, token) => {
-    return api.post("/api/email/forgot-password/:token", { "password": password, "token": token })
+    return api.post(`/api/email/forgot-password/${token}`, { "password": password, "token": token })
 };

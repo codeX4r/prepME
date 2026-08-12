@@ -18,6 +18,12 @@ export const router = createBrowserRouter([
         path: "/auth",
         element: <Auth />,
     },
+
+    {
+        path: "/verify-email/:token",
+        element: <VerifyEmailPage />
+    },
+
     {
         path: "/forgot-password",
         element: <ForgotPassword />,
@@ -41,11 +47,8 @@ export const router = createBrowserRouter([
             {
                 path: "/interview/:interviewId",
                 element: <InterviewReport />,
-            },
-            {
-                path: "/verify-email/:token",
-                element: <VerifyEmailPage />
             }
+
         ],
     },
 ]);

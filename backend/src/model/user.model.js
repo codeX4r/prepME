@@ -46,7 +46,22 @@ const userSchema = new mongoose.Schema({
         default: null
     },
     resetToken: String,
-    resetTokenExpires: Date
+    resetTokenExpires: Date,
+
+
+    // fields for user profile
+
+    profile: {
+        targetRoles: [String],
+        expierenceLevel: {
+            type: String,
+            enum: ["Fresher", "EntryLevel", "MidLevel", "SeniorLevel"]
+        },
+        githubUrl: String,
+        linkedinUrl: String,
+        portfolioUrl: String
+
+    }
 });
 
 const userModel = mongoose.model("User", userSchema)

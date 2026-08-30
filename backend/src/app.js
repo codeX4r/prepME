@@ -28,9 +28,12 @@ app.use(
 
 app.use(cookieParser())
 
+app.get("/", (req, res) => { return res.status(200).json({ success: true, message: "app is running properly" }) })
+
 app.use("/api/auth", authRouter)
 app.use("/api/interview", interviewRouter)
 app.use("/api/email", emailRouter)
+
 
 app.use((req, res) => {
     res.status(404).json({ message: "Route not found." })

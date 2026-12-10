@@ -1,5 +1,6 @@
-import { FaUserCircle, FaChevronDown } from "react-icons/fa";
+import { FaUserCircle, FaChevronDown, FaUser, FaCog } from "react-icons/fa";
 import { useState, useRef, useEffect } from "react";
+import { useNavigate } from "react-router";
 
 /**
  * ProfileSection
@@ -15,6 +16,7 @@ export default function ProfileSection({
 }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     function handleClickOutside(e) {
@@ -33,13 +35,21 @@ export default function ProfileSection({
   const pillPaddingClass =
     compactOn === "sm" ? "pr-1.5 sm:pr-4" : compactOn === "md" ? "pr-1.5 md:pr-4" : "pr-4";
 
+  // Build default menu items with Profile link
+  const defaultMenuItems = [
+    { label: "View Profile", icon: FaUser, onClick: () => navigate("/profile") },
+    { label: "Settings", icon: FaCog, onClick: () => { /* TODO: settings page */ } },
+  ];
+
+  const allMenuItems = [...defaultMenuItems, ...menuItems];
+
   return (
     <div ref={containerRef} className="relative">
       <button
         type="button"
-        onClick={() => hasMenu && setOpen((v) => !v)}
-        aria-haspopup={hasMenu ? "menu" : undefined}
-        aria-expanded={hasMenu ? open : undefined}
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
         aria-label={nameHiddenClass ? `Profile menu for ${name}` : undefined}
         className={`flex items-center gap-2 rounded-full bg-slate-800/70 py-1.5 pl-1.5 ${pillPaddingClass} ring-1 ring-slate-700/60 transition-colors hover:bg-slate-800`}
       >
@@ -55,21 +65,19 @@ export default function ProfileSection({
           </span>
         )}
         <span className={`font-mono text-sm text-slate-200 ${nameHiddenClass}`}>{name}</span>
-        {hasMenu && (
-          <FaChevronDown
-            size={11}
-            className={`text-slate-400 transition-transform ${nameHiddenClass} ${open ? "rotate-180" : ""}`}
-            aria-hidden="true"
-          />
-        )}
+        <FaChevronDown
+          size={11}
+          className={`text-slate-400 transition-transform ${nameHiddenClass} ${open ? "rotate-180" : ""}`}
+          aria-hidden="true"
+        />
       </button>
 
-      {hasMenu && open && (
+      {open && (
         <div
           role="menu"
-          className="absolute right-0 z-10 mt-2 w-44 overflow-hidden rounded-lg border border-slate-700/60 bg-slate-900 shadow-lg shadow-black/40"
+          className="absolute right-0 z-10 mt-2 w-48 overflow-hidden rounded-lg border border-slate-700/60 bg-slate-900 shadow-lg shadow-black/40 animate-fade-in"
         >
-          {menuItems.map(({ label, onClick }) => (
+          {allMenuItems.map(({ label, icon: Icon, onClick }) => (
             <button
               key={label}
               role="menuitem"
@@ -77,13 +85,21 @@ export default function ProfileSection({
                 setOpen(false);
                 onClick?.();
               }}
-              className="block w-full px-4 py-2.5 text-left font-mono text-sm text-slate-300 hover:bg-slate-800"
+              className="flex items-center gap-3 w-full px-4 py-2.5 text-left font-mono text-sm text-slate-300 hover:bg-slate-800"
             >
+              <Icon size={14} aria-hidden="true" className="text-slate-400" />
               {label}
             </button>
           ))}
         </div>
       )}
+      <style>{`
+        @keyframes fade-in {
+          from { opacity: 0; transform: translateY(-4px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in { animation: fade-in 0.15s ease-out; }
+      `}</style>
     </div>
   );
 }

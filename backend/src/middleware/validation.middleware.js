@@ -62,6 +62,120 @@ const resetPasswordSchema = z.object({
     }),
 })
 
+// --- Profile Validation Schemas ---
+
+const personalDetailsSchema = z.object({
+    fullName: z.string().trim().max(100).optional(),
+    headline: z.string().trim().max(150).optional(),
+    location: z.string().trim().max(100).optional(),
+    phone: z.string().trim().max(30).optional(),
+    portfolioUrl: z.string().url().optional().nullable(),
+    bio: z.string().trim().max(500).optional(),
+})
+
+const educationSchema = z.object({
+    degree: z.string().trim().min(1, "Degree is required").max(100),
+    branch: z.string().trim().max(100).optional(),
+    institution: z.string().trim().min(1, "Institution is required").max(150),
+    startDate: z.string().datetime().optional(),
+    endDate: z.string().datetime().optional(),
+    graduationYear: z.number().int().min(1950).max(2100).optional(),
+    score: z.string().trim().max(20).optional(),
+    currentlyStudying: z.boolean().optional(),
+})
+
+const skillSchema = z.object({
+    name: z.string().trim().min(1, "Skill name is required").max(50),
+    proficiency: z.enum(["Beginner", "Intermediate", "Advanced"]).default("Beginner"),
+    category: z.string().trim().max(50).optional(),
+})
+
+const experienceSchema = z.object({
+    title: z.string().trim().min(1, "Title is required").max(100),
+    organization: z.string().trim().min(1, "Organization is required").max(150),
+    type: z.enum(["Internship", "Full-time", "Freelance", "Project"]),
+    startDate: z.string().datetime({ offset: true }),
+    endDate: z.string().datetime().optional(),
+    currentlyWorking: z.boolean().optional(),
+    summary: z.string().trim().max(1000).optional(),
+})
+
+const certificationSchema = z.object({
+    name: z.string().trim().min(1, "Certification name is required").max(150),
+    issuer: z.string().trim().min(1, "Issuer is required").max(150),
+    issueDate: z.string().datetime({ offset: true }),
+    credentialUrl: z.string().url().optional().nullable(),
+    credentialId: z.string().trim().max(100).optional(),
+    expiryDate: z.string().datetime().optional(),
+})
+
+const githubProfileSchema = z.object({
+    username: z.string().trim().max(100).optional(),
+    url: z.string().url().optional().nullable(),
+    featuredStack: z.string().trim().max(200).optional(),
+    notes: z.string().trim().max(500).optional(),
+})
+
+const linkedinProfileSchema = z.object({
+    url: z.string().url().optional().nullable(),
+    headline: z.string().trim().max(200).optional(),
+    summary: z.string().trim().max(500).optional(),
+})
+
+const updateProfileSchema = z.object({
+    body: z.object({
+        // Personal Details
+        personalDetails: personalDetailsSchema.optional(),
+
+        // Education (array operations)
+        education: z.array(educationSchema).optional(),
+
+        // Skills (array operations)
+        skills: z.array(skillSchema).optional(),
+
+        // Experience (array operations)
+        experience: z.array(experienceSchema).optional(),
+
+        // Certifications (array operations)
+        certifications: z.array(certificationSchema).optional(),
+
+        // GitHub Profile
+        githubProfile: githubProfileSchema.optional(),
+
+        // LinkedIn Profile
+        linkedinProfile: linkedinProfileSchema.optional(),
+
+        // Legacy fields (for backward compatibility)
+        targetRoles: z.array(z.string()).optional(),
+        experienceLevel: z.enum(["Fresher", "EntryLevel", "MidLevel", "SeniorLevel"]).optional(),
+        githubUrl: z.string().url().optional().nullable(),
+        linkedinUrl: z.string().url().optional().nullable(),
+        portfolioUrl: z.string().url().optional().nullable(),
+    }),
+})
+
+const addProfileItemSchema = z.object({
+    body: z.object({
+        section: z.enum(["education", "skills", "experience", "certifications"]),
+        item: z.union([educationSchema, skillSchema, experienceSchema, certificationSchema]),
+    }),
+})
+
+const updateProfileItemSchema = z.object({
+    params: z.object({
+        section: z.enum(["education", "skills", "experience", "certifications"]),
+        itemId: z.string().min(1, "Item ID is required"),
+    }),
+    body: z.union([educationSchema, skillSchema, experienceSchema, certificationSchema]),
+})
+
+const deleteProfileItemSchema = z.object({
+    params: z.object({
+        section: z.enum(["education", "skills", "experience", "certifications"]),
+        itemId: z.string().min(1, "Item ID is required"),
+    }),
+})
+
 // Validation middleware factory
 const validate = (schema) => async (req, res, next) => {
     try {
@@ -92,4 +206,16 @@ module.exports = {
     emailVerificationSchema,
     forgotPasswordSchema,
     resetPasswordSchema,
+    // Profile schemas
+    personalDetailsSchema,
+    educationSchema,
+    skillSchema,
+    experienceSchema,
+    certificationSchema,
+    githubProfileSchema,
+    linkedinProfileSchema,
+    updateProfileSchema,
+    addProfileItemSchema,
+    updateProfileItemSchema,
+    deleteProfileItemSchema,
 }

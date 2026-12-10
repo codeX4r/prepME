@@ -8,6 +8,7 @@ import { LandingPage } from "./features/interview/pages/landing.jsx";
 import { VerifyEmailPage } from "./features/auth/pages/VerifyEmailPage.jsx";
 import { ForgotPassword } from "./features/auth/pages/ForgotPassword.jsx";
 import { ResetPassword } from "./features/auth/pages/ResetPassword.jsx";
+import Profile from "./features/auth/pages/Profile.jsx";
 
 export const router = createBrowserRouter([
     {
@@ -47,6 +48,10 @@ export const router = createBrowserRouter([
             {
                 path: "/interview/:interviewId",
                 element: <InterviewReport />,
+            },
+            {
+                path: "/profile",
+                element: <Profile />,
             }
 
         ],

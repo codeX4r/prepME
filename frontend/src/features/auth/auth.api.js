@@ -101,3 +101,16 @@ export const forgotPasswordApi = email => {
 export const newPasswordApi = (password, token) => {
     return api.post(`/api/email/forgot-password/${token}`, { "password": password, "token": token })
 };
+
+// --- Profile API ---
+export const getProfileApi = () => api.get("/api/user/profile")
+
+export const getProfileSummaryApi = () => api.get("/api/user/profile/summary")
+
+export const updateProfileApi = (data) => api.patch("/api/user/profile", data)
+
+export const addProfileItemApi = (section, item) => api.post("/api/user/profile/item", { section, item })
+
+export const updateProfileItemApi = (section, itemId, item) => api.patch(`/api/user/profile/item/${section}/${itemId}`, item)
+
+export const deleteProfileItemApi = (section, itemId) => api.delete(`/api/user/profile/item/${section}/${itemId}`)

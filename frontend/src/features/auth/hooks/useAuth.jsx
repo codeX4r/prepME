@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef } from "react";
 import { AuthContext } from "../context/auth.context.jsx";
-import { login, register, logout, getme } from "../auth.api.js"
+import { login, register, logout, getme, getProfileApi, updateProfileApi, addProfileItemApi, updateProfileItemApi, deleteProfileItemApi, getProfileSummaryApi } from "../auth.api.js"
 
 export const useAuth = () => {
 
@@ -10,7 +10,7 @@ export const useAuth = () => {
         throw new Error("useAuth must be used within AuthProvider")
     }
 
-    const { user, setUser, loading, setLoading } = context
+    const { user, setUser, loading, setLoading, profile, setProfile } = context
     const mountedRef = useRef(true)
 
 
@@ -44,11 +44,90 @@ export const useAuth = () => {
         try {
             await logout()
             setUser(null)
+            setProfile(null)
         } catch (err) {
             console.error("logout error:", err)
             throw err
         } finally {
             setLoading(false)
+        }
+    }
+
+    const fetchProfile = async function () {
+        try {
+            const data = await getProfileApi()
+            if (mountedRef.current) {
+                setProfile(data.profile)
+            }
+            return data.profile
+        } catch (err) {
+            console.error("fetchProfile error:", err)
+            if (mountedRef.current) {
+                setProfile(null)
+            }
+            throw err
+        }
+    }
+
+    const updateProfile = async function (data) {
+        try {
+            const response = await updateProfileApi(data)
+            if (mountedRef.current) {
+                setProfile(response.profile)
+            }
+            return response.profile
+        } catch (err) {
+            console.error("updateProfile error:", err)
+            throw err
+        }
+    }
+
+    const addProfileItem = async function (section, item) {
+        try {
+            const response = await addProfileItemApi(section, item)
+            if (mountedRef.current) {
+                setProfile(response.profile)
+            }
+            return response.profile
+        } catch (err) {
+            console.error("addProfileItem error:", err)
+            throw err
+        }
+    }
+
+    const updateProfileItem = async function (section, itemId, item) {
+        try {
+            const response = await updateProfileItemApi(section, itemId, item)
+            if (mountedRef.current) {
+                setProfile(response.profile)
+            }
+            return response.profile
+        } catch (err) {
+            console.error("updateProfileItem error:", err)
+            throw err
+        }
+    }
+
+    const deleteProfileItem = async function (section, itemId) {
+        try {
+            const response = await deleteProfileItemApi(section, itemId)
+            if (mountedRef.current) {
+                setProfile(response.profile)
+            }
+            return response.profile
+        } catch (err) {
+            console.error("deleteProfileItem error:", err)
+            throw err
+        }
+    }
+
+    const getProfileSummary = async function () {
+        try {
+            const response = await getProfileSummaryApi()
+            return response.profileSummary
+        } catch (err) {
+            console.error("getProfileSummary error:", err)
+            throw err
         }
     }
 
@@ -80,7 +159,9 @@ export const useAuth = () => {
     }, [])
 
     return {
-        user, loading, handleLogin, handleLogout, handleRegister
+        user, loading, handleLogin, handleLogout, handleRegister,
+        profile, setProfile, fetchProfile, updateProfile,
+        addProfileItem, updateProfileItem, deleteProfileItem, getProfileSummary
     }
 
 }

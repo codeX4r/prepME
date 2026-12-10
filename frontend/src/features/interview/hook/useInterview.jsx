@@ -1,63 +1,8 @@
 import { useContext } from "react"
 
 import { generateInterviewReport, getInterviewReportById, getAllInterviewReports, updateRoadmapProgress as apiUpdateRoadmapProgress } from "../services/interview.api.js"
-
 import { interviewContext } from "../context/interview.context.jsx"
-
-const normalizeText = (text = "") => {
-    return text
-        .toString()
-        .toLowerCase()
-        .replace(/[^a-z0-9\s]/g, " ")
-        .replace(/\s+/g, " ")
-        .trim()
-}
-
-const taskMatchesSkill = (taskText, skillText) => {
-    const normalizedTask = normalizeText(taskText)
-    const normalizedSkill = normalizeText(skillText)
-    if (!normalizedSkill) return false
-    if (normalizedTask.includes(normalizedSkill)) return true
-
-    const taskWords = new Set(normalizedTask.split(" ").filter(Boolean))
-    const skillWords = normalizedSkill.split(" ").filter(Boolean)
-    if (skillWords.length === 0) return false
-
-    if (skillWords.every((word) => taskWords.has(word))) return true
-
-    if (skillWords.some((skillWord) => Array.from(taskWords).some((taskWord) => taskWord.includes(skillWord) || skillWord.includes(taskWord)))) {
-        return true
-    }
-
-    return normalizedTask.includes(normalizedSkill)
-}
-
-const reduceSkillSeverity = (currentSeverity) => {
-    if (currentSeverity === "high") return "medium"
-    if (currentSeverity === "medium") return "low"
-    return "low"
-}
-
-const applySkillGapReduction = (planItem, skillGaps) => {
-    const combinedText = `${planItem.focus || ""} ${planItem.task || ""}`
-    return (skillGaps || []).map((gap) => {
-        if (taskMatchesSkill(combinedText, gap.skill)) {
-            return { ...gap, severity: reduceSkillSeverity(gap.severity) }
-        }
-        return gap
-    })
-}
-
-const severityOrder = { high: 3, medium: 2, low: 1 }
-
-const markReducedSkillGaps = (oldGaps = [], newGaps = []) => {
-    const oldMap = new Map(oldGaps.map(gap => [normalizeText(gap.skill), gap.severity]))
-    return (newGaps || []).map((gap) => {
-        const oldSeverity = oldMap.get(normalizeText(gap.skill))
-        const isReduced = oldSeverity && severityOrder[gap.severity] < severityOrder[oldSeverity]
-        return { ...gap, reduced: isReduced }
-    })
-}
+import { applySkillGapReduction, markReducedSkillGaps } from "../utils/skillUtils.js"
 
 export const UseInterview = () => {
 

@@ -69,19 +69,15 @@ const Auth = () => {
     const googleLogin = useGoogleLogin({
         flow: "auth-code",
         onSuccess: async (tokenResponse) => {
-            try { // sending tokencode to backend
+            try {
                 const response = await googleLoginApi(tokenResponse.code)
-                // console.log(response.data);
-                // console.log("Before navigate");
                 setUser(response.data.user)
-                navigate("/prepME");
-                // console.log("After navigate");
+                navigate("/prepME", { replace: true });
             } catch (error) {
-                // console.log(error);
-
+                console.error("Google login failed:", error);
             }
         },
-        onError: () => { /* console.log("Google login failed") */ }
+        onError: () => { console.error("Google login failed") }
     })
 
     return (

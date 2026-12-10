@@ -1,4 +1,4 @@
-import { useContext, useEffect } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { AuthContext } from "../context/auth.context.jsx";
 import { login, register, logout, getme } from "../auth.api.js"
 
@@ -11,6 +11,7 @@ export const useAuth = () => {
     }
 
     const { user, setUser, loading, setLoading } = context
+    const mountedRef = useRef(true)
 
 
     const handleLogin = async function ({ email, password }) {
@@ -52,19 +53,30 @@ export const useAuth = () => {
     }
 
     useEffect(() => {
+        mountedRef.current = true
 
         const getAndSetUser = async () => {
             try {
                 setLoading(true)
                 const data = await getme()
-                setUser(data?.user ?? null)
+                if (mountedRef.current) {
+                    setUser(data?.user ?? null)
+                }
             } catch (err) {
-                setUser(null)
+                if (mountedRef.current) {
+                    setUser(null)
+                }
             } finally {
-                setLoading(false)
+                if (mountedRef.current) {
+                    setLoading(false)
+                }
             }
         }
         getAndSetUser()
+
+        return () => {
+            mountedRef.current = false
+        }
     }, [])
 
     return {

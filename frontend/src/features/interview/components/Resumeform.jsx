@@ -33,7 +33,7 @@ export const Resumeform = () => {
         ]
 
         if (!allowedTypes.includes(file.type)) {
-            setFormError("Only PDFfiles are allowed.")
+            setFormError("Only PDF files are allowed.")
             return
         }
 
@@ -339,14 +339,14 @@ e.g. Senior Frontend Engineer skilled in React, TypeScript, scalable UI architec
 
                                 <p className="mt-2 text-sm text-cyan-200 break-all">
 
-                                    {resumeName || "PDF or DOCX (Max 5MB)"}
+                                    {resumeName || "PDF (Max 5MB)"}
                                 </p>
 
                                 {/* Hidden Input */}
 
                                 <input
                                     type="file"
-                                    accept=".pdf,.doc,.docx"
+                                    accept=".pdf"
                                     className="hidden"
                                     ref={resumeInputRef}
                                     onChange={(e) => {

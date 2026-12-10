@@ -273,31 +273,35 @@ async function googleLoginController(req, res) {
 
 async function logoutUserController(req, res) {
     try {
-        const token = req.cookies.accessToken
+        const accessToken = req.cookies.accessToken
+        const refreshToken = req.cookies.refreshToken
 
-        if (token) {
+        // Blacklist the access token
+        if (accessToken) {
             await tokenBlacklistModel.findOneAndUpdate(
-                { token },
-                { token },
+                { token: accessToken },
+                { token: accessToken },
                 { upsert: true }
             )
         }
 
-        res.clearCookie("accessToken", {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-            partitioned: process.env.NODE_ENV === "production",
-        })
-        res.clearCookie("refreshToken", {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-            partitioned: process.env.NODE_ENV === "production",
-        })
+        // Revoke refresh token in MongoDB
+        if (refreshToken) {
+            await userModel.findOneAndUpdate(
+                { refreshToken },
+                { refreshToken: null }
+            )
+        }
 
-        // user.refreshToken = null;
-        // await user.save();
+        const cookieOptions = {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+            partitioned: process.env.NODE_ENV === "production",
+        }
+
+        res.clearCookie("accessToken", cookieOptions)
+        res.clearCookie("refreshToken", cookieOptions)
 
         res.status(200).json({
             success: true,

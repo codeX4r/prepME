@@ -10,6 +10,52 @@ if (!apiKey) {
 
 const ai = new GoogleGenAI({ apiKey })
 
+/**
+ * Normalizes a URL-like value:
+ * - null/undefined/non-string -> null
+ * - empty string or placeholders ("N/A", "-", "null") -> null
+ * - bare domains ("github.com/user") -> prepend https://
+ * - invalid URLs -> null
+ */
+const normalizeUrl = (value) => {
+    if (value === null || value === undefined) return null
+    if (typeof value !== "string") return null
+    const trimmed = value.trim()
+    if (!trimmed || ["n/a", "na", "-", "null", "none", "not available"].includes(trimmed.toLowerCase())) {
+        return null
+    }
+    let candidate = trimmed
+    if (!/^https?:\/\//i.test(candidate)) {
+        candidate = `https://${candidate}`
+    }
+    try {
+        const url = new URL(candidate)
+        if (!url.hostname.includes(".")) return null
+        return url.toString()
+    } catch {
+        return null
+    }
+}
+
+// Preprocess data to normalize URLs before Zod validation
+const normalizeParsedDataUrls = (data) => {
+    if (!data || typeof data !== "object") return data
+    const normalized = { ...data }
+    if (normalized.personalDetails) {
+        normalized.personalDetails = { ...normalized.personalDetails, portfolioUrl: normalizeUrl(normalized.personalDetails.portfolioUrl) }
+    }
+    if (Array.isArray(normalized.certifications)) {
+        normalized.certifications = normalized.certifications.map(c => ({ ...c, credentialUrl: normalizeUrl(c?.credentialUrl) }))
+    }
+    if (normalized.githubProfile) {
+        normalized.githubProfile = { ...normalized.githubProfile, url: normalizeUrl(normalized.githubProfile.url) }
+    }
+    if (normalized.linkedinProfile) {
+        normalized.linkedinProfile = { ...normalized.linkedinProfile, url: normalizeUrl(normalized.linkedinProfile.url) }
+    }
+    return normalized
+}
+
 // Zod schema for parsed resume validation
 const parsedResumeSchema = z.object({
     personalDetails: z.object({
@@ -17,7 +63,7 @@ const parsedResumeSchema = z.object({
         headline: z.string().trim().max(150).optional(),
         location: z.string().trim().max(100).optional(),
         phone: z.string().trim().max(30).optional(),
-        portfolioUrl: z.string().url().optional().nullable(),
+        portfolioUrl: z.string().url().optional().nullable().or(z.literal("")),
         email: z.string().email().optional(),
         bio: z.string().trim().max(500).optional(),
     }).optional(),
@@ -49,18 +95,18 @@ const parsedResumeSchema = z.object({
         name: z.string().trim().min(1).max(150),
         issuer: z.string().trim().min(1).max(150),
         issueDate: z.string().min(1),
-        credentialUrl: z.string().url().optional().nullable(),
+        credentialUrl: z.string().url().optional().nullable().or(z.literal("")),
         credentialId: z.string().trim().max(100).optional(),
         expiryDate: z.string().optional(),
     })).optional(),
     githubProfile: z.object({
         username: z.string().trim().max(100).optional(),
-        url: z.string().url().optional().nullable(),
+        url: z.string().url().optional().nullable().or(z.literal("")),
         featuredStack: z.string().trim().max(200).optional(),
         notes: z.string().trim().max(500).optional(),
     }).optional(),
     linkedinProfile: z.object({
-        url: z.string().url().optional().nullable(),
+        url: z.string().url().optional().nullable().or(z.literal("")),
         headline: z.string().trim().max(200).optional(),
         summary: z.string().trim().max(500).optional(),
     }).optional(),
@@ -297,14 +343,16 @@ ${text.slice(0, 15000)}`
 }
 
 const validateAndNormalizeParsedData = (data) => {
+    // Normalize URLs first
+    const normalizedData = normalizeParsedDataUrls(data)
     try {
         // First try Zod validation
-        const validated = parsedResumeSchema.parse(data)
+        const validated = parsedResumeSchema.parse(normalizedData)
         return { success: true, data: validated }
     } catch (zodError) {
         console.warn("Zod validation failed, attempting partial recovery:", zodError.message)
 
-        // Try to salvage what we can
+        // Try to salvage what we can - using normalized data
         const recovered = {}
         const sections = [
             "personalDetails", "education", "skills", "experience",
@@ -312,36 +360,36 @@ const validateAndNormalizeParsedData = (data) => {
         ]
 
         for (const section of sections) {
-            if (data[section] !== undefined) {
+            if (normalizedData[section] !== undefined) {
                 try {
                     // Validate each section individually
                     switch (section) {
                         case "personalDetails":
-                            recovered.personalDetails = parsedResumeSchema.shape.personalDetails.parse(data.personalDetails)
+                            recovered.personalDetails = parsedResumeSchema.shape.personalDetails.parse(normalizedData.personalDetails)
                             break
                         case "education":
-                            recovered.education = z.array(parsedResumeSchema.shape.education.element).parse(data.education)
+                            recovered.education = z.array(parsedResumeSchema.shape.education.element).parse(normalizedData.education)
                             break
                         case "skills":
-                            recovered.skills = z.array(parsedResumeSchema.shape.skills.element).parse(data.skills)
+                            recovered.skills = z.array(parsedResumeSchema.shape.skills.element).parse(normalizedData.skills)
                             break
                         case "experience":
-                            recovered.experience = z.array(parsedResumeSchema.shape.experience.element).parse(data.experience)
+                            recovered.experience = z.array(parsedResumeSchema.shape.experience.element).parse(normalizedData.experience)
                             break
                         case "certifications":
-                            recovered.certifications = z.array(parsedResumeSchema.shape.certifications.element).parse(data.certifications)
+                            recovered.certifications = z.array(parsedResumeSchema.shape.certifications.element).parse(normalizedData.certifications)
                             break
                         case "githubProfile":
-                            recovered.githubProfile = parsedResumeSchema.shape.githubProfile.parse(data.githubProfile)
+                            recovered.githubProfile = parsedResumeSchema.shape.githubProfile.parse(normalizedData.githubProfile)
                             break
                         case "linkedinProfile":
-                            recovered.linkedinProfile = parsedResumeSchema.shape.linkedinProfile.parse(data.linkedinProfile)
+                            recovered.linkedinProfile = parsedResumeSchema.shape.linkedinProfile.parse(normalizedData.linkedinProfile)
                             break
                         case "targetRoles":
-                            recovered.targetRoles = z.array(z.string()).parse(data.targetRoles)
+                            recovered.targetRoles = z.array(z.string()).parse(normalizedData.targetRoles)
                             break
                         case "experienceLevel":
-                            recovered.experienceLevel = parsedResumeSchema.shape.experienceLevel.parse(data.experienceLevel)
+                            recovered.experienceLevel = parsedResumeSchema.shape.experienceLevel.parse(normalizedData.experienceLevel)
                             break
                     }
                 } catch (e) {

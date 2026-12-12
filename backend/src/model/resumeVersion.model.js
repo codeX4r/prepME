@@ -7,7 +7,7 @@ const parsedResumeSchema = new mongoose.Schema(
             headline: { type: String, trim: true },
             location: { type: String, trim: true },
             phone: { type: String, trim: true },
-            portfolioUrl: { type: String, trim: true },
+            portfolioUrl: { type: String, trim: true, default: "" },
             email: { type: String, trim: true, lowercase: true },
             bio: { type: String, trim: true, maxlength: 500 },
         },
@@ -113,14 +113,13 @@ const resumeVersionSchema = new mongoose.Schema(
 resumeVersionSchema.index({ userId: 1, track: 1, version: -1 })
 resumeVersionSchema.index({ userId: 1, isActive: 1 })
 
-resumeVersionSchema.pre("save", async function (next) {
-    if (this.isNew) {
+resumeVersionSchema.pre("validate", async function () {
+    if (this.isNew && !this.version) {
         const existing = await this.constructor.findOne({ userId: this.userId, track: this.track })
             .sort({ version: -1 })
             .select("version")
         this.version = existing ? existing.version + 1 : 1
     }
-    next()
 })
 
 resumeVersionSchema.methods.activate = async function () {

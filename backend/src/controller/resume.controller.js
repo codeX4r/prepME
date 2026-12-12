@@ -45,9 +45,6 @@ const uploadResumeController = async (req, res) => {
 
         const { parsedData, rawText, analysisMetadata, metadata } = parseResult
 
-        // Convert buffer to base64 for storage (Buffer is not serialized by JSON.stringify in responses)
-        const fileBufferBase64 = buffer.toString('base64');
-
         // Create new resume version
         const resumeVersion = await ResumeVersion.create({
             userId,
@@ -62,6 +59,9 @@ const uploadResumeController = async (req, res) => {
             analysisHistory: [analysisMetadata],
             metadata,
         })
+
+        // Automatically activate the new version (per spec)
+        await resumeVersion.activate()
 
         return res.status(201).json({
             success: true,

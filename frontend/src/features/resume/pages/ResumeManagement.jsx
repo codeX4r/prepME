@@ -47,12 +47,19 @@ export const ResumeManagement = () => {
     }, [selectedTrack, fetchResumes]);
 
     const handleUpload = useCallback(async (file, track) => {
-        const result = await uploadResume(file, track);
-        setShowUploadModal(false);
-        setActiveResume(result);
-        setViewMode("detail");
-        setEditing(false);
-        return result;
+        try {
+            const result = await uploadResume(file, track);
+            setShowUploadModal(false);
+            setActiveResume(result);
+            setViewMode("detail");
+            setEditing(false);
+            return result;
+        } catch (err) {
+            // Error already set in hook state, just close modal
+            console.error("Upload failed:", err.message);
+            setShowUploadModal(false);
+            throw err;
+        }
     }, [uploadResume, setActiveResume, setViewMode]);
 
     const handleViewResume = useCallback(async (resumeId) => {

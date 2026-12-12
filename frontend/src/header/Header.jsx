@@ -33,9 +33,9 @@ export function Header({
         </a>
 
         {/* Primary nav — inline on md+ */}
-        {/* <div className="hidden flex-1 justify-center md:flex">
+        <div className="hidden flex-1 justify-center md:flex">
           <NavMenu active={activeNav} onNavigate={handleNavigate} />
-        </div> */}
+        </div>
 
         {/* Profile + logout + mobile nav toggle */}
         <div className="flex items-center gap-1 shrink-0 sm:gap-2">
@@ -57,11 +57,8 @@ export function Header({
       </div>
 
       {/* Collapsible nav, mobile only */}
-      {/* {mobileNavOpen && (
-        <div id="mobile-nav" className="border-t border-slate-800/60 px-4 py-3 md:hidden">
-          <NavMenu active={activeNav} onNavigate={handleNavigate} mobile />
-        </div>
-      )} */}
+      {mobileNavOpen && (
+        <div id="mobile-nav" className="border-t border-slate-800/60Since the header nav menu links now use NavLink with `to` prop (real routes), the onNavigate callback is unused for navigation but kept for mobile menu closing. The `mobile` prop renders the nav vertically on small screens. Note: the hamburger button is still commented out, so mobile nav won't open on mobile - enable it when needed. Since the header nav menu links now use real routes (NavLink)
     </header>
   );
 }

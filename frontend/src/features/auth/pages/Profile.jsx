@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react"
 import { useAuth } from "../hooks/useAuth.jsx"
 import { useNavigate } from "react-router"
-import { FaUser, FaGraduationCap, FaCode, FaBriefcase, FaCertificate, FaGithub, FaLinkedin, FaPlus, FaPen, FaTrash, FaSave, FaTimes, FaCheck, FaSpinner } from "react-icons/fa"
+import { FaUser, FaGraduationCap, FaCode, FaBriefcase, FaCertificate, FaPlus, FaPen, FaTrash, FaSave, FaTimes, FaCheck, FaCircleNotch } from "react-icons/fa"
 
 const SECTIONS = [
     { id: "personal", label: "Personal", icon: FaUser },
@@ -9,8 +9,6 @@ const SECTIONS = [
     { id: "skills", label: "Skills", icon: FaCode },
     { id: "experience", label: "Experience", icon: FaBriefcase },
     { id: "certifications", label: "Certifications", icon: FaCertificate },
-    { id: "github", label: "GitHub", icon: FaGithub },
-    { id: "linkedin", label: "LinkedIn", icon: FaLinkedin },
 ]
 
 const PROFICIENCY_OPTIONS = ["Beginner", "Intermediate", "Advanced"]
@@ -20,14 +18,14 @@ const EXPERIENCE_TYPES = ["Internship", "Full-time", "Freelance", "Project"]
 // Helper components (defined at module level to avoid hoisting issues)
 const InputField = ({ name, label, type, placeholder, value, onChange, className, extra = {} }) => (
     <div className={className || ""}>
-        <label className="block text-xs font-medium text-slate-400 mb-1.5">{label}</label>
+        <label className="block text-xs font-medium text-slate-300 mb-1.5">{label}</label>
         <input
             type={type}
             name={name}
             placeholder={placeholder}
             value={value || ""}
             onChange={onChange}
-            className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-slate-100 placeholder:text-slate-500 focus:border-cyan-400/50 focus:ring-1 focus:ring-cyan-400/30 outline-none transition-colors"
+            className="w-full px-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-cyan-400/50 focus:ring-1 focus:ring-cyan-400/30 outline-none transition-colors"
             {...extra}
         />
     </div>
@@ -35,12 +33,12 @@ const InputField = ({ name, label, type, placeholder, value, onChange, className
 
 const SelectField = ({ name, label, options, value, onChange }) => (
     <div>
-        <label className="block text-xs font-medium text-slate-400 mb-1.5">{label}</label>
+        <label className="block text-xs font-medium text-slate-300 mb-1.5">{label}</label>
         <select
             name={name}
             value={value || options[0]}
             onChange={onChange}
-            className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-slate-100 focus:border-cyan-400/50 focus:ring-1 focus:ring-cyan-400/30 outline-none transition-colors appearance-none"
+            className="w-full px-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-100 focus:border-cyan-400/50 focus:ring-1 focus:ring-cyan-400/30 outline-none transition-colors appearance-none"
         >
             {options.map(opt => <option key={opt} value={opt}>{opt}</option>)}
         </select>
@@ -49,37 +47,29 @@ const SelectField = ({ name, label, options, value, onChange }) => (
 
 const TextareaField = ({ name, label, placeholder, value, onChange, rows, className }) => (
     <div className={className}>
-        <label className="block text-xs font-medium text-slate-400 mb-1.5">{label}</label>
+        <label className="block text-xs font-medium text-slate-300 mb-1.5">{label}</label>
         <textarea
             name={name}
             placeholder={placeholder}
             value={value || ""}
             onChange={onChange}
             rows={rows}
-            className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-slate-100 placeholder:text-slate-500 focus:border-cyan-400/50 focus:ring-1 focus:ring-cyan-400/30 outline-none transition-colors resize-none"
+            className="w-full px-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-cyan-400/50 focus:ring-1 focus:ring-cyan-400/30 outline-none transition-colors resize-none"
         />
     </div>
 )
 
 function Profile() {
-    const { user, profile, loading: authLoading, fetchProfile, updateProfile, addProfileItem, updateProfileItem, deleteProfileItem } = useAuth()
+    const { user, profile, loading: authLoading, profileFetched, profileLoading, updateProfile, addProfileItem, updateProfileItem, deleteProfileItem } = useAuth()
     const navigate = useNavigate()
     const [activeSection, setActiveSection] = useState("personal")
     const [loading, setLoading] = useState(false)
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState("")
-    const [editingItem, setEditingItem] = useState(null)
+    const [successMsg, setSuccessMsg] = useState("")
+    const [formMode, setFormMode] = useState(null) // { mode: "add"|"edit", section, id: item._id when editing }
     const [formData, setFormData] = useState({})
     const [completeness, setCompleteness] = useState(0)
-
-    // Load profile on mount
-    useEffect(() => {
-        if (user && !profile) {
-            fetchProfile().catch(() => {})
-        }
-    }, [user, profile, fetchProfile])
-
-    // Calculate completeness
     useEffect(() => {
         if (!profile) {
             setCompleteness(0)
@@ -123,11 +113,13 @@ function Profile() {
         setCompleteness(Math.round((score / maxScore) * 100))
     }, [profile])
 
-    // Reset form when section changes
+    // Sync the active scalar form when profile first loads,
+    // otherwise saved values never populate after refresh.
     useEffect(() => {
-        setFormData(getInitialFormData(activeSection))
-        setEditingItem(null)
-    }, [activeSection])
+        if (profile && activeSection === "personal") {
+            setFormData(getInitialFormData("personal"))
+        }
+    }, [profile, activeSection])
 
     const getInitialFormData = (section) => {
         switch (section) {
@@ -139,24 +131,22 @@ function Profile() {
                     phone: profile?.personalDetails?.phone || "",
                     portfolioUrl: profile?.personalDetails?.portfolioUrl || "",
                     bio: profile?.personalDetails?.bio || "",
-                }
-            case "github":
-                return {
-                    username: profile?.githubProfile?.username || "",
-                    url: profile?.githubProfile?.url || "",
-                    featuredStack: profile?.githubProfile?.featuredStack || "",
-                    notes: profile?.githubProfile?.notes || "",
-                }
-            case "linkedin":
-                return {
-                    url: profile?.linkedinProfile?.url || "",
-                    headline: profile?.linkedinProfile?.headline || "",
-                    summary: profile?.linkedinProfile?.summary || "",
+                    github: {
+                        username: profile?.githubProfile?.username || "",
+                        url: profile?.githubProfile?.url || "",
+                        featuredStack: profile?.githubProfile?.featuredStack || "",
+                        notes: profile?.githubProfile?.notes || "",
+                    },
+                    linkedin: {
+                        url: profile?.linkedinProfile?.url || "",
+                        headline: profile?.linkedinProfile?.headline || "",
+                        summary: profile?.linkedinProfile?.summary || "",
+                    },
                 }
             case "education":
                 return { degree: "", branch: "", institution: "", startDate: "", endDate: "", graduationYear: "", score: "", currentlyStudying: false }
             case "skills":
-                return { name: "", proficiency: "Beginner", category: "" }
+                return { name: "", proficiency: "Beginner", category: SKILL_CATEGORIES[0] }
             case "experience":
                 return { title: "", organization: "", type: "Full-time", startDate: "", endDate: "", currentlyWorking: false, summary: "" }
             case "certifications":
@@ -168,16 +158,38 @@ function Profile() {
 
     const handleInputChange = (e) => {
         const { name, value, type, checked } = e.target
-        setFormData(prev => ({ ...prev, [name]: type === "checkbox" ? checked : value }))
+        // Personal form nests github/linkedin objects; array-section forms stay flat.
+        if (name.includes(".")) {
+            const [parent, key] = name.split(".")
+            setFormData(prev => ({
+                ...prev,
+                [parent]: { ...(prev[parent] || {}), [key]: value },
+            }))
+        } else {
+            setFormData(prev => ({ ...prev, [name]: type === "checkbox" ? checked : value }))
+        }
     }
 
     const handleSavePersonal = async () => {
         setSaving(true)
         setError("")
+        setSuccessMsg("")
         try {
-            await updateProfile({ personalDetails: formData })
-            setError("Saved successfully!")
-            setTimeout(() => setError(""), 3000)
+            // Personal details + GitHub + LinkedIn save together in one call.
+            await updateProfile({
+                personalDetails: {
+                    fullName: formData.fullName,
+                    headline: formData.headline,
+                    location: formData.location,
+                    phone: formData.phone,
+                    portfolioUrl: formData.portfolioUrl,
+                    bio: formData.bio,
+                },
+                githubProfile: formData.github || {},
+                linkedinProfile: formData.linkedin || {},
+            })
+            setSuccessMsg("Profile saved.")
+            setTimeout(() => setSuccessMsg(""), 3000)
         } catch (err) {
             setError(err.response?.data?.message || "Failed to save")
         } finally {
@@ -185,42 +197,54 @@ function Profile() {
         }
     }
 
-    const handleSaveGithub = async () => {
-        setSaving(true)
-        setError("")
-        try {
-            await updateProfile({ githubProfile: formData })
-            setError("Saved successfully!")
-            setTimeout(() => setError(""), 3000)
-        } catch (err) {
-            setError(err.response?.data?.message || "Failed to save")
-        } finally {
-            setSaving(false)
-        }
+    // Required fields per Mongoose schema; mirrors backend `required: true`.
+    const REQUIRED_FIELDS = {
+        education: [["degree", "Degree"], ["institution", "Institution"]],
+        skills: [["name", "Skill name"]],
+        experience: [["title", "Title"], ["organization", "Organization"], ["startDate", "Start date"]],
+        certifications: [["name", "Certification name"], ["issuer", "Issuer"], ["issueDate", "Issue date"]],
     }
 
-    const handleSaveLinkedin = async () => {
-        setSaving(true)
-        setError("")
-        try {
-            await updateProfile({ linkedinProfile: formData })
-            setError("Saved successfully!")
-            setTimeout(() => setError(""), 3000)
-        } catch (err) {
-            setError(err.response?.data?.message || "Failed to save")
-        } finally {
-            setSaving(false)
+    const validateItem = (section) => {
+        for (const [field, label] of REQUIRED_FIELDS[section] || []) {
+            const v = formData[field]
+            if (!v || (typeof v === "string" && !v.trim())) {
+                return `${label} is required.`
+            }
         }
+        return ""
+    }
+
+    // Drop empty optional dates (Mongoose would store "" as invalid date),
+    // coerce graduationYear to a number, trim strings.
+    const buildItemPayload = (section, data) => {
+        const payload = { ...data }
+        ;["startDate", "endDate", "issueDate", "expiryDate"].forEach((k) => {
+            if (payload[k] === "" || payload[k] === undefined || payload[k] === null) delete payload[k]
+        })
+        if ("graduationYear" in payload) {
+            const n = Number(payload.graduationYear)
+            if (Number.isNaN(n) || payload.graduationYear === "") delete payload.graduationYear
+            else payload.graduationYear = n
+        }
+        Object.keys(payload).forEach((k) => {
+            if (typeof payload[k] === "string") payload[k] = payload[k].trim()
+        })
+        return payload
     }
 
     const handleAddItem = async (section) => {
+        const validationError = validateItem(section)
+        if (validationError) { setError(validationError); return }
         setSaving(true)
         setError("")
+        setSuccessMsg("")
         try {
-            await addProfileItem(section, formData)
+            await addProfileItem(section, buildItemPayload(section, formData))
             setFormData(getInitialFormData(section))
-            setError("Added successfully!")
-            setTimeout(() => setError(""), 3000)
+            setFormMode(null)
+            setSuccessMsg("Added.")
+            setTimeout(() => setSuccessMsg(""), 3000)
         } catch (err) {
             setError(err.response?.data?.message || "Failed to add")
         } finally {
@@ -229,13 +253,16 @@ function Profile() {
     }
 
     const handleUpdateItem = async (section, itemId) => {
+        const validationError = validateItem(section)
+        if (validationError) { setError(validationError); return }
         setSaving(true)
         setError("")
+        setSuccessMsg("")
         try {
-            await updateProfileItem(section, itemId, formData)
-            setEditingItem(null)
-            setError("Updated successfully!")
-            setTimeout(() => setError(""), 3000)
+            await updateProfileItem(section, itemId, buildItemPayload(section, formData))
+            setFormMode(null)
+            setSuccessMsg("Updated.")
+            setTimeout(() => setSuccessMsg(""), 3000)
         } catch (err) {
             setError(err.response?.data?.message || "Failed to update")
         } finally {
@@ -247,10 +274,11 @@ function Profile() {
         if (!window.confirm("Delete this item?")) return
         setSaving(true)
         setError("")
+        setSuccessMsg("")
         try {
             await deleteProfileItem(section, itemId)
-            setError("Deleted successfully!")
-            setTimeout(() => setError(""), 3000)
+            setSuccessMsg("Deleted.")
+            setTimeout(() => setSuccessMsg(""), 3000)
         } catch (err) {
             setError(err.response?.data?.message || "Failed to delete")
         } finally {
@@ -259,18 +287,19 @@ function Profile() {
     }
 
     const startEdit = (section, item) => {
-        setEditingItem({ section, id: item._id })
-        setFormData(item)
+        setFormMode({ mode: "edit", section, id: item._id })
+        const clean = { ...item }
+        // type="date" needs yyyy-MM-dd; Mongoose returns ISO strings.
+        ;["startDate", "endDate", "issueDate", "expiryDate"].forEach((k) => {
+            if (clean[k]) clean[k] = new Date(clean[k]).toISOString().slice(0, 10)
+        })
+        setFormData(clean)
     }
 
     const renderSection = () => {
         switch (activeSection) {
             case "personal":
                 return renderPersonal()
-            case "github":
-                return renderGithub()
-            case "linkedin":
-                return renderLinkedin()
             case "education":
                 return renderArraySection("education", "Education", ["degree", "institution", "branch", "graduationYear"])
             case "skills":
@@ -287,59 +316,38 @@ function Profile() {
     const renderPersonal = () => (
         <div className="space-y-4 max-w-2xl">
             <div className="grid gap-4 sm:grid-cols-2">
-                <InputField name="fullName" label="Full Name" type="text" placeholder="John Doe" value={formData.fullName} onChange={handleInputChange} />
-                <InputField name="headline" label="Headline / Target Role" type="text" placeholder="Senior Frontend Engineer" value={formData.headline} onChange={handleInputChange} />
+                <InputField name="fullName" label="Full Name" type="text" placeholder="Alex Rivera" value={formData.fullName} onChange={handleInputChange} />
+                <InputField name="headline" label="Headline / Target Role" type="text" placeholder="e.g. Senior Software Engineer" value={formData.headline} onChange={handleInputChange} />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-                <InputField name="location" label="Location" type="text" placeholder="San Francisco, CA" value={formData.location} onChange={handleInputChange} />
-                <InputField name="phone" label="Phone" type="tel" placeholder="+1 (555) 123-4567" value={formData.phone} onChange={handleInputChange} />
+                <InputField name="location" label="Location" type="text" placeholder="e.g. San Francisco, CA" value={formData.location} onChange={handleInputChange} />
+                <InputField name="phone" label="Phone" type="tel" placeholder="e.g. +1 (555) 000-0000" value={formData.phone} onChange={handleInputChange} />
             </div>
-            <InputField name="portfolioUrl" label="Portfolio / Website" type="url" placeholder="https://yourportfolio.com" value={formData.portfolioUrl} onChange={handleInputChange} />
-            <TextareaField name="bio" label="Bio / Summary" placeholder="Brief professional summary..." value={formData.bio} onChange={handleInputChange} rows={4} />
-            <div className="pt-4">
+            <InputField name="portfolioUrl" label="Portfolio / Website" type="url" placeholder="https://alexrivera.dev" value={formData.portfolioUrl} onChange={handleInputChange} />
+            <TextareaField name="bio" label="Bio / Summary" placeholder="A brief professional summary highlighting your key achievements..." value={formData.bio} onChange={handleInputChange} rows={4} />
+
+            {/* GitHub */}
+            <div className="grid gap-4 sm:grid-cols-2 border-t border-slate-700 pt-6">
+                <InputField name="github.username" label="GitHub Username" type="text" placeholder="alexrivera" value={formData.github?.username || ""} onChange={handleInputChange} />
+                <InputField name="github.url" label="GitHub Profile URL" type="url" placeholder="https://github.com/alexrivera" value={formData.github?.url || ""} onChange={handleInputChange} />
+            </div>
+            <InputField name="github.featuredStack" label="Featured Stack" type="text" placeholder="React, Node.js, TypeScript, PostgreSQL" value={formData.github?.featuredStack || ""} onChange={handleInputChange} />
+            <TextareaField name="github.notes" label="Notes" placeholder="Additional context about your GitHub activity..." value={formData.github?.notes || ""} onChange={handleInputChange} rows={3} />
+
+            {/* LinkedIn */}
+            <div className="grid gap-4 sm:grid-cols-2 border-t border-slate-700 pt-6">
+                <InputField name="linkedin.url" label="LinkedIn Profile URL" type="url" placeholder="https://linkedin.com/in/alexrivera" value={formData.linkedin?.url || ""} onChange={handleInputChange} />
+                <InputField name="linkedin.headline" label="LinkedIn Headline" type="text" placeholder="e.g. Lead Frontend Engineer at TechCorp" value={formData.linkedin?.headline || ""} onChange={handleInputChange} />
+            </div>
+            <TextareaField name="linkedin.summary" label="Summary" placeholder="Paste your LinkedIn professional summary..." value={formData.linkedin?.summary || ""} onChange={handleInputChange} rows={4} />
+
+            <div className="pt-6">
                 <button
                     onClick={handleSavePersonal}
                     disabled={saving}
-                    className="w-full sm:w-auto px-6 py-2.5 rounded-xl font-semibold text-sm transition-colors bg-linear-to-r from-cyan-500 to-blue-600 text-white hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                    className="w-full sm:w-auto px-6 py-2.5 rounded-xl font-semibold text-sm transition-colors bg-cyan-600 text-white hover:bg-cyan-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                 >
-                    {saving ? <FaSpinner className="animate-spin" size={16} /> : <FaSave size={16} />} Save Personal Details
-                </button>
-            </div>
-        </div>
-    )
-
-    const renderGithub = () => (
-        <div className="space-y-4 max-w-2xl">
-            <div className="grid gap-4 sm:grid-cols-2">
-                <InputField name="username" label="GitHub Username" type="text" placeholder="johndoe" value={formData.username} onChange={handleInputChange} />
-                <InputField name="url" label="GitHub Profile URL" type="url" placeholder="https://github.com/johndoe" value={formData.url} onChange={handleInputChange} />
-            </div>
-            <InputField name="featuredStack" label="Featured Stack" type="text" placeholder="React, Node.js, TypeScript, PostgreSQL" value={formData.featuredStack} onChange={handleInputChange} />
-            <TextareaField name="notes" label="Notes" placeholder="Additional notes about your GitHub..." value={formData.notes} onChange={handleInputChange} rows={3} />
-            <div className="pt-4">
-                <button
-                    onClick={handleSaveGithub}
-                    disabled={saving}
-                    className="w-full sm:w-auto px-6 py-2.5 rounded-xl font-semibold text-sm transition-colors bg-linear-to-r from-cyan-500 to-blue-600 text-white hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-                >
-                    {saving ? <FaSpinner className="animate-spin" size={16} /> : <FaSave size={16} />} Save GitHub Profile
-                </button>
-            </div>
-        </div>
-    )
-
-    const renderLinkedin = () => (
-        <div className="space-y-4 max-w-2xl">
-            <InputField name="url" label="LinkedIn Profile URL" type="url" placeholder="https://linkedin.com/in/johndoe" value={formData.url} onChange={handleInputChange} />
-            <InputField name="headline" label="LinkedIn Headline" type="text" placeholder="Senior Frontend Engineer at TechCorp" value={formData.headline} onChange={handleInputChange} />
-            <TextareaField name="summary" label="Summary" placeholder="Professional summary from LinkedIn..." value={formData.summary} onChange={handleInputChange} rows={4} />
-            <div className="pt-4">
-                <button
-                    onClick={handleSaveLinkedin}
-                    disabled={saving}
-                    className="w-full sm:w-auto px-6 py-2.5 rounded-xl font-semibold text-sm transition-colors bg-linear-to-r from-cyan-500 to-blue-600 text-white hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-                >
-                    {saving ? <FaSpinner className="animate-spin" size={16} /> : <FaSave size={16} />} Save LinkedIn Profile
+                    {saving ? <FaCircleNotch className="animate-spin" size={16} /> : <FaSave size={16} />} Save Profile
                 </button>
             </div>
         </div>
@@ -351,29 +359,42 @@ function Profile() {
             <div className="space-y-4">
                 <div className="flex items-center justify-between">
                     <h3 className="text-lg font-semibold text-slate-100">{singular}s</h3>
-                    {!editingItem && (
+                    {!formMode && (
                         <button
-                            onClick={() => { setFormData(getInitialFormData(section)); setEditingItem(null); }}
-                            className="px-4 py-2 rounded-xl font-semibold text-sm transition-colors bg-linear-to-r from-cyan-500 to-blue-600 text-white hover:opacity-90 flex items-center gap-2"
+                            onClick={() => {
+                                setFormData(getInitialFormData(section))
+                                setFormMode({ mode: "add", section })
+                            }}
+                            className="px-4 py-2 rounded-xl font-semibold text-sm transition-colors bg-cyan-600 text-white hover:bg-cyan-700 flex items-center gap-2"
                         >
                             <FaPlus size={16} /> Add {singular}
                         </button>
                     )}
                 </div>
 
-                {editingItem && editingItem.section === section && (
+                {formMode?.section === section && (
                     <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-4 space-y-4 animate-fade-in">
                         {renderFormFields(section)}
                         <div className="flex gap-2 pt-2">
+                            {formMode.mode === "edit" ? (
+                                <button
+                                    onClick={() => handleUpdateItem(section, formMode.id)}
+                                    disabled={saving}
+                                    className="px-4 py-2 rounded-xl font-semibold text-sm transition-colors bg-emerald-500 text-white hover:opacity-90 disabled:opacity-50 flex items-center gap-2"
+                                >
+                                    {saving ? <FaCircleNotch className="animate-spin" size={16} /> : <FaCheck size={16} />} Update
+                                </button>
+                            ) : (
+                                <button
+                                    onClick={() => handleAddItem(section)}
+                                    disabled={saving}
+                                    className="px-4 py-2 rounded-xl font-semibold text-sm transition-colors bg-emerald-500 text-white hover:opacity-90 disabled:opacity-50 flex items-center gap-2"
+                                >
+                                    {saving ? <FaCircleNotch className="animate-spin" size={16} /> : <FaPlus size={16} />} Add {singular}
+                                </button>
+                            )}
                             <button
-                                onClick={() => handleUpdateItem(section, editingItem.id)}
-                                disabled={saving}
-                                className="px-4 py-2 rounded-xl font-semibold text-sm transition-colors bg-emerald-500 text-white hover:opacity-90 disabled:opacity-50 flex items-center gap-2"
-                            >
-                                {saving ? <FaSpinner className="animate-spin" size={16} /> : <FaCheck size={16} />} Update
-                            </button>
-                            <button
-                                onClick={() => setEditingItem(null)}
+                                onClick={() => setFormMode(null)}
                                 className="px-4 py-2 rounded-xl font-semibold text-sm transition-colors bg-slate-700 text-slate-300 hover:bg-slate-600 flex items-center gap-2"
                             >
                                 <FaTimes size={16} /> Cancel
@@ -382,12 +403,15 @@ function Profile() {
                     </div>
                 )}
 
-                {items.length === 0 && !editingItem && (
+                {items.length === 0 && !formMode && (
                     <div className="text-center py-8 rounded-xl border border-dashed border-slate-700/50 bg-slate-800/30">
                         <p className="text-slate-500 mb-4">No {section} added yet</p>
                         <button
-                            onClick={() => { setFormData(getInitialFormData(section)); setEditingItem(null); }}
-                            className="px-4 py-2 rounded-xl font-semibold text-sm transition-colors bg-linear-to-r from-cyan-500 to-blue-600 text-white hover:opacity-90"
+                            onClick={() => {
+                                setFormData(getInitialFormData(section))
+                                setFormMode({ mode: "add", section })
+                            }}
+                            className="px-4 py-2 rounded-xl font-semibold text-sm transition-colors bg-cyan-600 text-white hover:bg-cyan-700"
                         >
                             <FaPlus size={16} /> Add {singular}
                         </button>
@@ -513,17 +537,93 @@ function Profile() {
         return item[field] || "—"
     }
 
+    // Redirect unauthenticated users in an effect, not during render
+    // (calling navigate during render leaves a blank screen mid-transition).
+    useEffect(() => {
+        if (!authLoading && !user) {
+            navigate("/auth", { replace: true })
+        }
+    }, [authLoading, user, navigate])
+
     if (authLoading) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-slate-950">
-                <FaSpinner className="animate-spin text-cyan-400" size={32} />
+                <FaCircleNotch className="animate-spin text-cyan-400" size={32} />
             </div>
         )
     }
 
     if (!user) {
-        navigate("/auth", { replace: true })
         return null
+    }
+
+    // Show loading state while profile is being fetched
+    if (profileLoading) {
+        return (
+            <div className="min-h-screen bg-slate-950 text-slate-100">
+                <style>{`
+                    @keyframes fade-in {
+                        from { opacity: 0; transform: translateY(-8px); }
+                        to { opacity: 1; transform: translateY(0); }
+                    }
+                    .animate-fade-in { animation: fade-in 0.2s ease-out; }
+                    @keyframes shimmer {
+                        0% { background-position: -200% 0; }
+                        100% { background-position: 200% 0; }
+                    }
+                    .shimmer { background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; }
+                `}</style>
+                <header className="border-b border-slate-800 bg-slate-900/80 backdrop-blur-sm sticky top-0 z-10">
+                    <div className="mx-auto max-w-6xl px-4 py-4 sm:px-6 lg:px-8">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                            <div className="flex items-center gap-3">
+                                <button onClick={() => navigate("/prepME")} className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors" aria-label="Back to dashboard">
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7"/></svg>
+                                </button>
+                                <div>
+                                    <h1 className="text-xl font-bold tracking-tight">Profile</h1>
+                                    <p className="text-xs text-slate-500">Manage your professional profile</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+                <nav className="border-b border-slate-800 bg-slate-900/50 sticky top-16 z-10" aria-label="Profile sections">
+                    <div className="mx-auto max-w-6xl px-4 overflow-x-auto">
+                        <div className="flex gap-1 min-w-max py-2" role="tablist">
+                            {SECTIONS.map(section => (
+                                <button key={section.id} role="tab" aria-selected={activeSection === section.id} className="whitespace-nowrap px-4 py-2 rounded-xl text-sm font-medium text-slate-400" disabled>
+                                    <section.icon size={16} aria-hidden="true" /> {section.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </nav>
+                <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+                    <div className="animate-fade-in space-y-6">
+                        <div className="rounded-xl border border-slate-700/50 bg-slate-800/50 p-8">
+                            <div className="space-y-4 max-w-2xl">
+                                <div className="shimmer h-6 w-3/4 rounded-lg" />
+                                <div className="shimmer h-6 w-1/2 rounded-lg" />
+                                <div className="shimmer h-6 w-1/3 rounded-lg" />
+                            </div>
+                        </div>
+                        <div className="space-y-4">
+                            {[1, 2, 3].map(i => (
+                                <div key={i} className="rounded-xl border border-slate-700/50 bg-slate-800/50 p-6">
+                                    <div className="shimmer h-4 w-1/4 rounded mb-4" />
+                                    <div className="space-y-3">
+                                        {[1, 2].map(j => (
+                                            <div key={j} className="shimmer h-10 rounded-xl" />
+                                        ))}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </main>
+            </div>
+        )
     }
 
     return (
@@ -556,7 +656,7 @@ function Profile() {
                         {/* Completeness indicator */}
                         <div className="flex items-center gap-3">
                             <div className="hidden sm:block w-32 h-2 bg-slate-800 rounded-full overflow-hidden">
-                                <div className="h-full bg-linear-to-r from-cyan-500 to-blue-600 transition-all duration-500" style={{ width: `${completeness}%` }} />
+                                <div className="h-full bg-cyan-500 transition-all duration-500" style={{ width: `${completeness}%` }} />
                             </div>
                             <span className="text-sm font-mono text-cyan-400">{completeness}% complete</span>
                         </div>
@@ -589,9 +689,13 @@ function Profile() {
             {/* Content */}
             <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
                 {error && (
-                    <div className="mb-6 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100 flex items-center gap-2 animate-fade-in">
-                        <FaSpinner className="animate-spin" size={16} />
-                        {error}
+                    <div className="mb-6 rounded-xl border border-red-500/40 bg-red-900/40 px-4 py-3 text-sm text-red-300 flex items-center gap-2 animate-fade-in">
+                        <FaTimes size={16} /> {error}
+                    </div>
+                )}
+                {!error && successMsg && (
+                    <div className="mb-6 rounded-xl border border-emerald-500/30 bg-emerald-900/30 px-4 py-3 text-sm text-emerald-300 flex items-center gap-2 animate-fade-in">
+                        <FaCheck size={16} /> {successMsg}
                     </div>
                 )}
 

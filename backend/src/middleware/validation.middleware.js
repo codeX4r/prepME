@@ -73,12 +73,15 @@ const personalDetailsSchema = z.object({
     bio: z.string().trim().max(500).optional(),
 })
 
+// Accepts yyyy-MM-dd (from <input type="date">) or full ISO datetime.
+const dateString = z.string().refine((v) => !Number.isNaN(new Date(v).getTime()), "Invalid date format")
+
 const educationSchema = z.object({
     degree: z.string().trim().min(1, "Degree is required").max(100),
     branch: z.string().trim().max(100).optional(),
     institution: z.string().trim().min(1, "Institution is required").max(150),
-    startDate: z.string().datetime().optional(),
-    endDate: z.string().datetime().optional(),
+    startDate: dateString.optional(),
+    endDate: dateString.optional(),
     graduationYear: z.number().int().min(1950).max(2100).optional(),
     score: z.string().trim().max(20).optional(),
     currentlyStudying: z.boolean().optional(),
@@ -94,8 +97,8 @@ const experienceSchema = z.object({
     title: z.string().trim().min(1, "Title is required").max(100),
     organization: z.string().trim().min(1, "Organization is required").max(150),
     type: z.enum(["Internship", "Full-time", "Freelance", "Project"]),
-    startDate: z.string().datetime({ offset: true }),
-    endDate: z.string().datetime().optional(),
+    startDate: dateString,
+    endDate: dateString.optional(),
     currentlyWorking: z.boolean().optional(),
     summary: z.string().trim().max(1000).optional(),
 })
@@ -103,10 +106,10 @@ const experienceSchema = z.object({
 const certificationSchema = z.object({
     name: z.string().trim().min(1, "Certification name is required").max(150),
     issuer: z.string().trim().min(1, "Issuer is required").max(150),
-    issueDate: z.string().datetime({ offset: true }),
+    issueDate: dateString,
     credentialUrl: z.string().url().optional().nullable(),
     credentialId: z.string().trim().max(100).optional(),
-    expiryDate: z.string().datetime().optional(),
+    expiryDate: dateString.optional(),
 })
 
 const githubProfileSchema = z.object({
@@ -176,6 +179,87 @@ const deleteProfileItemSchema = z.object({
     }),
 })
 
+// Resume Validation Schemas
+const resumeUploadSchema = z.object({
+    body: z.object({
+        track: z.enum(["target", "master", "optimized"]).default("target"),
+    }),
+})
+
+const resumeUpdateSchema = z.object({
+    params: z.object({
+        resumeId: z.string().min(1, "Resume ID is required"),
+    }),
+    body: z.object({
+        personalDetails: z.object({
+            fullName: z.string().trim().max(100).optional(),
+            headline: z.string().trim().max(150).optional(),
+            location: z.string().trim().max(100).optional(),
+            phone: z.string().trim().max(30).optional(),
+            portfolioUrl: z.string().url().optional().nullable(),
+            email: z.string().email().optional(),
+            bio: z.string().trim().max(500).optional(),
+        }).optional(),
+        education: z.array(z.object({
+            degree: z.string().trim().min(1).max(100),
+            branch: z.string().trim().max(100).optional(),
+            institution: z.string().trim().min(1).max(150),
+            startDate: z.string().optional(),
+            endDate: z.string().optional(),
+            graduationYear: z.number().int().min(1950).max(2100).optional(),
+            score: z.string().trim().max(20).optional(),
+            currentlyStudying: z.boolean().optional(),
+        })).optional(),
+        skills: z.array(z.object({
+            name: z.string().trim().min(1).max(50),
+            proficiency: z.enum(["Beginner", "Intermediate", "Advanced"]).default("Beginner"),
+            category: z.string().trim().max(50).optional(),
+        })).optional(),
+        experience: z.array(z.object({
+            title: z.string().trim().min(1).max(100),
+            organization: z.string().trim().min(1).max(150),
+            type: z.enum(["Internship", "Full-time", "Freelance", "Project"]),
+            startDate: z.string().min(1),
+            endDate: z.string().optional(),
+            currentlyWorking: z.boolean().optional(),
+            summary: z.string().trim().max(1000).optional(),
+        })).optional(),
+        certifications: z.array(z.object({
+            name: z.string().trim().min(1).max(150),
+            issuer: z.string().trim().min(1).max(150),
+            issueDate: z.string().min(1),
+            credentialUrl: z.string().url().optional().nullable(),
+            credentialId: z.string().trim().max(100).optional(),
+            expiryDate: z.string().optional(),
+        })).optional(),
+        githubProfile: z.object({
+            username: z.string().trim().max(100).optional(),
+            url: z.string().url().optional().nullable(),
+            featuredStack: z.string().trim().max(200).optional(),
+            notes: z.string().trim().max(500).optional(),
+        }).optional(),
+        linkedinProfile: z.object({
+            url: z.string().url().optional().nullable(),
+            headline: z.string().trim().max(200).optional(),
+            summary: z.string().trim().max(500).optional(),
+        }).optional(),
+        targetRoles: z.array(z.string()).optional(),
+        experienceLevel: z.enum(["Fresher", "EntryLevel", "MidLevel", "SeniorLevel"]).optional(),
+    }),
+})
+
+const resumeIdParamSchema = z.object({
+    params: z.object({
+        resumeId: z.string().min(1, "Resume ID is required"),
+    }),
+})
+
+const resumeTrackQuerySchema = z.object({
+    query: z.object({
+        track: z.enum(["target", "master", "optimized"]).optional(),
+    }),
+})
+
 // Validation middleware factory
 const validate = (schema) => async (req, res, next) => {
     try {
@@ -187,9 +271,10 @@ const validate = (schema) => async (req, res, next) => {
         next()
     } catch (error) {
         if (error instanceof z.ZodError) {
+            const issues = error.issues || error.errors || []
             return res.status(400).json({
                 success: false,
-                message: error.errors[0].message,
+                message: issues[0]?.message || "Validation failed",
             })
         }
         next(error)
@@ -218,4 +303,9 @@ module.exports = {
     addProfileItemSchema,
     updateProfileItemSchema,
     deleteProfileItemSchema,
+    // Resume schemas
+    resumeUploadSchema,
+    resumeUpdateSchema,
+    resumeIdParamSchema,
+    resumeTrackQuerySchema,
 }

@@ -1,8 +1,8 @@
 const crypto = require("crypto");
+const bcrypt = require("bcryptjs");
 const userModel = require("../model/user.model.js");
 const { sendEmail } = require("../services/email.service.js")
 const { forgotPasswordMailTemplate } = require("../templates/forgotPassword.template.js")
-const bycrypt = require("bcryptjs")
 
 
 
@@ -23,7 +23,7 @@ async function verifyEmailToken(req, res) {
         if (!user) {
             return res.status(400).json({
                 success: false,
-                message: "Time limit exceeded, please retry."
+                message: "Verification link has expired or is invalid. Please request a new one."
             });
         }
 
@@ -35,15 +35,14 @@ async function verifyEmailToken(req, res) {
 
         return res.status(200).json({
             success: true,
-            message: "Email verified successfully."
+            message: "Email verified successfully. You can now log in."
         });
 
     } catch (error) {
-        console.error(error);
-
+        console.error("Email verification error:", error);
         return res.status(500).json({
             success: false,
-            message: "Error in email verification."
+            message: "An error occurred during email verification. Please try again later."
         });
     }
 }
@@ -51,78 +50,92 @@ async function verifyEmailToken(req, res) {
 async function forgotPassword(req, res) {
 
     const { email } = req.body
-    // console.log(email);
+
     try {
+        // Always return success to prevent email enumeration
+        const genericMessage = "If the email exists and is verified, a password reset link has been sent."
 
         const user = await userModel.findOne({ "email": email })
 
-        if (!user || (!user.isEmailVerified && !user.isVerified)) return res.status(200).json({ success: false, message: "Email sent successfully if exists" })
+        if (!user) {
+            return res.status(200).json({ success: true, message: genericMessage })
+        }
+
+        // Only send reset email if user is verified
+        if (!user.isEmailVerified && !user.isVerified) {
+            return res.status(200).json({ success: true, message: genericMessage })
+        }
+
+        // Invalidate any existing reset tokens
+        user.resetToken = undefined;
+        user.resetTokenExpires = undefined
 
         const resetToken = crypto.randomBytes(32).toString("hex")
         const hashedResetToken = crypto.createHash("sha256").update(resetToken).digest("hex")
-        const resetTokenExpiry = Date.now() + 15 * 60 * 1000
+        const resetTokenExpiry = Date.now() + 15 * 60 * 1000 // 15 minutes
         user.resetToken = hashedResetToken
         user.resetTokenExpires = resetTokenExpiry
         await user.save()
 
-        // now send mail
-
         const resetTokenUrl = `${process.env.CLIENT_URL}/forgot-password/${resetToken}`
-        // console.log(resetTokenUrl);
 
         try {
             await sendEmail({ template: forgotPasswordMailTemplate, to: email, subject: "Reset your password", url: resetTokenUrl })
-            // console.log("email sent");
-        } catch (error) {
-            user.resetToken = undefined;
-            user.resetTokenExpires = undefined;
-            await user.save();
-
-            throw error;
+        } catch (emailError) {
+            // Clear token on email failure (don't leave dangling token)
+            user.resetToken = undefined
+            user.resetTokenExpires = undefined
+            await user.save()
+            console.error("Failed to send reset email:", emailError)
+            // Return generic message to not reveal email-related issues
+            return res.status(200).json({ success: true, message: genericMessage })
         }
 
-        return res.status(200).json({ success: true, message: "Email sent successfully if exists" })
+        return res.status(200).json({ success: true, message: genericMessage })
 
     } catch (err) {
-
-        // console.log(err);
-        return res.status(400).json({ success: false, message: "error occured in processing" })
+        console.error("Forgot password error:", err);
+        return res.status(500).json({ success: false, message: "An error occurred. Please try again later." })
     }
 }
 
-async function VerifyforgotPasswordToken(req, res) {
+async function resetPasswordToken(req, res) {
 
     const { password, token } = req.body
+
+    if (!password || password.length < 8) {
+        return res.status(400).json({
+            success: false,
+            message: "Password must be at least 8 characters"
+        });
+    }
 
     try {
         const hashedToken = crypto.createHash("sha256").update(token).digest("hex")
 
         const user = await userModel.findOne({ resetToken: hashedToken })
-        if (!user) return res.status(400).json({ success: false, message: "invalid request ! Try again" })
-
-        if (user.resetTokenExpires < Date.now()) return res.status(400).json({ success: false, message: "invalid Token" })
-
-        if (!password || password.length < 8) {
-            return res.status(400).json({
-                success: false,
-                message: "Password must be at least 8 characters"
-            });
+        if (!user) {
+            return res.status(400).json({ success: false, message: "Invalid or expired reset token." })
         }
 
-        const newPassword = await bycrypt.hash(password, 10)
-        // console.log(newPassword);
+        if (user.resetTokenExpires < Date.now()) {
+            return res.status(400).json({ success: false, message: "Reset token has expired. Please request a new one." })
+        }
 
+        const newPassword = await bcrypt.hash(password, 10)
+
+        // Clear all auth tokens on password reset
         user.password = newPassword
         user.resetToken = undefined
         user.resetTokenExpires = undefined
         user.refreshToken = undefined
         await user.save()
 
-        return res.status(200).json({ success: true, message: "Password reset successfully" })
+        return res.status(200).json({ success: true, message: "Password reset successfully. Please log in with your new password." })
     } catch (err) {
-        console.log(err)
-        res.status(400).json({ success: false, message: `failed` })
+        console.error("Reset password error:", err)
+        return res.status(500).json({ success: false, message: "Failed to reset password. Please try again." })
     }
 }
 
-module.exports = { verifyEmailToken, forgotPassword, VerifyforgotPasswordToken };
+module.exports = { verifyEmailToken, forgotPassword, resetPasswordToken };

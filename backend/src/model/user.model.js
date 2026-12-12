@@ -143,7 +143,7 @@ const userSchema = new mongoose.Schema({
 
         // Legacy fields (for backward compatibility)
         targetRoles: [String],
-        expierenceLevel: {
+        experienceLevel: {
             type: String,
             enum: ["Fresher", "EntryLevel", "MidLevel", "SeniorLevel"]
         },

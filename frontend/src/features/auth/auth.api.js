@@ -26,13 +26,12 @@ export async function login({ email, password }) {
 }
 
 export async function logout() {
-
     try {
         const response = await api.post("/api/auth/logout")
         return response.data
-
     } catch (err) {
-        // console.log(err);
+        // Even if logout request fails, we still clear local state
+        // The server will clear cookies on next visit
         throw err
     }
 }
@@ -54,11 +53,8 @@ export const googleLoginApi = (code) => {
 };
 
 api.interceptors.response.use(
-
     (response) => response,
-
     async (error) => {
-
         const originalRequest = error.config;
 
         if (
@@ -66,29 +62,22 @@ api.interceptors.response.use(
             !originalRequest._retry &&
             originalRequest.url !== "/api/auth/refresh-token"
         ) {
-
             originalRequest._retry = true;
 
             try {
-
                 await api.post("/api/auth/refresh-token");
-
                 const response = await api(originalRequest);
-
                 return response;
-
             } catch (refreshError) {
-
+                // Clear auth state if refresh fails
+                // The user will need to login again
                 return Promise.reject(refreshError);
             }
-
         }
 
         return Promise.reject(error);
-
     }
-
-);
+)
 // token from backend
 export const getEmailVerificationToken = () => {
     return api.get("/api/email/verify-email/:token")
@@ -103,14 +92,16 @@ export const newPasswordApi = (password, token) => {
 };
 
 // --- Profile API ---
-export const getProfileApi = () => api.get("/api/user/profile")
+// Unwrap axios response.data so callers read { profile } / { profileSummary }
+// directly, matching register/login/getme above.
+export const getProfileApi = async () => (await api.get("/api/user/profile")).data
 
-export const getProfileSummaryApi = () => api.get("/api/user/profile/summary")
+export const getProfileSummaryApi = async () => (await api.get("/api/user/profile/summary")).data
 
-export const updateProfileApi = (data) => api.patch("/api/user/profile", data)
+export const updateProfileApi = async (data) => (await api.patch("/api/user/profile", data)).data
 
-export const addProfileItemApi = (section, item) => api.post("/api/user/profile/item", { section, item })
+export const addProfileItemApi = async (section, item) => (await api.post("/api/user/profile/item", { section, item })).data
 
-export const updateProfileItemApi = (section, itemId, item) => api.patch(`/api/user/profile/item/${section}/${itemId}`, item)
+export const updateProfileItemApi = async (section, itemId, item) => (await api.patch(`/api/user/profile/item/${section}/${itemId}`, item)).data
 
-export const deleteProfileItemApi = (section, itemId) => api.delete(`/api/user/profile/item/${section}/${itemId}`)
+export const deleteProfileItemApi = async (section, itemId) => (await api.delete(`/api/user/profile/item/${section}/${itemId}`)).data

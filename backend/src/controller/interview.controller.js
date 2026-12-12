@@ -66,6 +66,8 @@ const validateInterviewRequest = ({ jobDescription, selfDescription }) => {
     return ""
 }
 
+const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10MB
+
 const generateReportInterviewController = async (req, res) => {
     try {
         const resume = req.file
@@ -80,8 +82,14 @@ const generateReportInterviewController = async (req, res) => {
             return res.status(400).json({ message: "Resume file is required." })
         }
 
+        // Validate file size
+        if (resume.size > MAX_FILE_SIZE) {
+            return res.status(400).json({ message: "Resume file is too large. Maximum size is 10MB." })
+        }
+
+        // Only PDF supported for AI report generation
         if (resume.mimetype !== "application/pdf") {
-            return res.status(400).json({ message: "Only PDF resumes are supported on the server." })
+            return res.status(400).json({ message: "Only PDF resumes are supported for interview report generation." })
         }
 
         let resumeText

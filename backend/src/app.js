@@ -9,6 +9,7 @@ const authRouter = require("./router/auth.routes.js")
 const interviewRouter = require("./router/interview.routes.js")
 const emailRouter = require('./router/email.routes.js')
 const userProfileRouter = require("./router/userProfile.routes.js")
+const resumeRouter = require("./router/resume.routes.js")
 
 const clientOrigin = process.env.CLIENT_URL
 
@@ -64,6 +65,7 @@ app.use("/api/auth", authLimiter, authRouter)
 app.use("/api/interview", interviewRouter)
 app.use("/api/email", emailRouter)
 app.use("/api/user", userProfileRouter)
+app.use("/api/resume", resumeRouter)
 
 app.use((req, res) => {
     res.status(404).json({ message: "Route not found." })

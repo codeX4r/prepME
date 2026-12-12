@@ -9,6 +9,8 @@ import { VerifyEmailPage } from "./features/auth/pages/VerifyEmailPage.jsx";
 import { ForgotPassword } from "./features/auth/pages/ForgotPassword.jsx";
 import { ResetPassword } from "./features/auth/pages/ResetPassword.jsx";
 import Profile from "./features/auth/pages/Profile.jsx";
+import { ResumeManagement } from "./features/resume/pages/ResumeManagement.jsx";
+import { ResumeProvider } from "./features/resume/context/resume.context.jsx";
 
 export const router = createBrowserRouter([
     {
@@ -52,6 +54,14 @@ export const router = createBrowserRouter([
             {
                 path: "/profile",
                 element: <Profile />,
+            },
+            {
+                path: "/resume",
+                element: (
+                    <ResumeProvider>
+                        <ResumeManagement />
+                    </ResumeProvider>
+                ),
             }
 
         ],

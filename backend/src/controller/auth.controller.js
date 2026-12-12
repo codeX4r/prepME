@@ -247,7 +247,7 @@ async function googleLoginController(req, res) {
             sendToken(res, "refreshToken", refreshToken, 24 * 60 * 60 * 1000)
 
             return res.status(200).json({
-                message: "Google Login Successfull",
+                message: "Google Login successful",
                 user: {
                     id: user._id,
                     username: user.username,
@@ -256,17 +256,18 @@ async function googleLoginController(req, res) {
             })
 
         } catch (error) {
-            // console.log(error);
+            console.error("Google OAuth user creation error:", error)
+            return res.status(500).json({
+                success: false,
+                message: "Failed to create user account. Please try again.",
+            })
         }
 
-
-
     } catch (error) {
-        console.error(error);
-
+        console.error("Google login error:", error);
         return res.status(500).json({
             success: false,
-            message: error.message,
+            message: error.message || "Google authentication failed.",
         });
     }
 }

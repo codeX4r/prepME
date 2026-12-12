@@ -60,7 +60,7 @@ async function updateProfile(req, res) {
 
         // Legacy fields
         if (updateData.targetRoles) setData["profile.targetRoles"] = Array.isArray(updateData.targetRoles) ? updateData.targetRoles : [updateData.targetRoles]
-        if (updateData.experienceLevel) setData["profile.expierenceLevel"] = updateData.experienceLevel
+        if (updateData.experienceLevel) setData["profile.experienceLevel"] = updateData.experienceLevel
         if (updateData.githubUrl !== undefined) setData["profile.githubUrl"] = updateData.githubUrl
         if (updateData.linkedinUrl !== undefined) setData["profile.linkedinUrl"] = updateData.linkedinUrl
         if (updateData.portfolioUrl !== undefined) setData["profile.portfolioUrl"] = updateData.portfolioUrl

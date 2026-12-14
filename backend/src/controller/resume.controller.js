@@ -1,9 +1,84 @@
 const ResumeVersion = require("../model/resumeVersion.model.js")
-const { parseResume } = require("../services/resumeParsing.service.js")
+const { parseResumeDeterministic } = require("../services/resumeParser.service.js")
 const { uploadResume, validateResumeFile } = require("../middleware/resumeUpload.middleware.js")
 const { validate, resumeUpdateSchema } = require("../middleware/validation.middleware.js")
 
 const TRACKS = ["target", "master", "optimized"]
+const EXPERIENCE_TYPES = ["Internship", "Full-time", "Freelance", "Project"]
+
+const sanitizeDate = (value) => {
+    if (value === undefined || value === null || value === "") return undefined
+    const date = value instanceof Date ? value : new Date(value)
+    return Number.isNaN(date.getTime()) ? undefined : date
+}
+
+const sanitizeUrl = (value) => {
+    if (typeof value !== "string" || !value.trim()) return ""
+    const candidate = /^[a-z][a-z\d+.-]*:\/\//i.test(value.trim()) ? value.trim() : `https://${value.trim()}`
+    try {
+        const url = new URL(candidate)
+        return ["http:", "https:"].includes(url.protocol)
+            && (url.hostname.includes(".") || url.hostname === "localhost")
+            ? url.toString()
+            : ""
+    } catch {
+        return ""
+    }
+}
+
+const sanitizeParsedData = (data) => {
+    if (!data || typeof data !== "object") return data
+    const sanitized = { ...data }
+    const experience = Array.isArray(sanitized.experience) ? sanitized.experience : []
+    const legacyProjects = experience.filter((entry) => entry.type === "Project")
+    if (Array.isArray(sanitized.experience)) {
+        sanitized.experience = experience.filter((entry) => entry.type !== "Project").map((entry) => ({
+            ...entry,
+            type: EXPERIENCE_TYPES.includes(entry.type) ? entry.type : "Full-time",
+            currentlyWorking: Boolean(entry.currentlyWorking),
+            startDate: sanitizeDate(entry.startDate),
+            endDate: entry.currentlyWorking ? undefined : sanitizeDate(entry.endDate),
+        }))
+    }
+    if (Array.isArray(sanitized.projects) || legacyProjects.length > 0) {
+        const projects = Array.isArray(sanitized.projects) ? sanitized.projects : []
+        const projectKey = (project) => {
+            const title = project.title?.trim().toLowerCase()
+            const startDate = sanitizeDate(project.startDate)
+            return title ? `${title}|${startDate?.toISOString().slice(0, 10) || ""}` : ""
+        }
+        const projectKeys = new Set(projects.map(projectKey).filter(Boolean))
+        const migratedProjects = legacyProjects
+            .filter((entry) => entry.title && !projectKeys.has(projectKey(entry)))
+            .map((entry) => ({
+                title: entry.title,
+                organization: entry.organization,
+                description: entry.summary,
+                startDate: entry.startDate,
+                endDate: entry.endDate,
+                currentlyWorking: entry.currentlyWorking,
+                techStack: [],
+                liveUrl: "",
+                repoUrl: "",
+                highlights: entry.summary ? entry.summary.split(/\r?\n/).filter(Boolean) : [],
+            }))
+        sanitized.projects = [...projects, ...migratedProjects].map((project) => ({
+            ...project,
+            currentlyWorking: Boolean(project.currentlyWorking),
+            startDate: sanitizeDate(project.startDate),
+            endDate: project.currentlyWorking ? undefined : sanitizeDate(project.endDate),
+            liveUrl: sanitizeUrl(project.liveUrl),
+            repoUrl: sanitizeUrl(project.repoUrl),
+            techStack: Array.isArray(project.techStack)
+                ? project.techStack.map((item) => String(item).trim()).filter(Boolean)
+                : [],
+            highlights: Array.isArray(project.highlights)
+                ? project.highlights.map((item) => String(item).trim()).filter(Boolean)
+                : [],
+        }))
+    }
+    return sanitized
+}
 
 const uploadResumeController = async (req, res) => {
     try {
@@ -31,19 +106,39 @@ const uploadResumeController = async (req, res) => {
             })
         }
 
-        // Parse the resume
+        // Parse the resume with the deterministic engine
         let parseResult
         try {
-            parseResult = await parseResume(buffer, mimetype)
+            parseResult = await parseResumeDeterministic(buffer, mimetype)
         } catch (parseError) {
             console.error("Resume parsing failed:", parseError)
-            return res.status(400).json({
+            const isUnreadable = parseError.message === "EMPTY_DOCUMENT" || /invalid|corrupt|central directory|password/i.test(parseError.message)
+            return res.status(isUnreadable ? 422 : 500).json({
                 success: false,
-                message: parseError.message || "Failed to parse resume. Please ensure it's a valid PDF or DOCX file.",
+                message: isUnreadable
+                    ? "Unable to read the resume file. It may be empty, corrupted, or password-protected. Please upload a valid PDF or DOCX."
+                    : "Failed to parse resume. Please try again later.",
             })
         }
 
-        const { parsedData, rawText, analysisMetadata, metadata } = parseResult
+        const { parsedData, rawText, parseMeta } = parseResult
+
+        const VALID_LEVELS = ["Fresher", "EntryLevel", "MidLevel", "SeniorLevel"]
+
+        if (parsedData && !VALID_LEVELS.includes(parsedData.experienceLevel)) {
+            delete parsedData.experienceLevel;
+        }
+
+        // Seed the initial parse audit into analysis history
+        const initialAudit = {
+            extractedAt: new Date(),
+            modelVersion: "deterministic-parser-v1",
+            confidence: parseMeta.confidence,
+            sectionsExtracted: parseMeta.sectionsExtracted,
+            warnings: parseMeta.parseWarnings,
+            analysisType: "initial_parse_audit",
+            trackAffinity: parseMeta.trackAffinity,
+        }
 
         // Create new resume version
         const resumeVersion = await ResumeVersion.create({
@@ -53,11 +148,13 @@ const uploadResumeController = async (req, res) => {
             originalMimeType: mimetype,
             fileSize: size,
             fileHash,
-            parsedData,
+            parsedData: sanitizeParsedData(parsedData),
             rawText,
             fileBuffer: buffer,
-            analysisHistory: [analysisMetadata],
-            metadata,
+            parseStatus: parseMeta.parseStatus,
+            parseWarnings: parseMeta.parseWarnings,
+            analysisHistory: [initialAudit],
+            metadata: parseMeta.metadata,
         })
 
         // Automatically activate the new version (per spec)
@@ -69,6 +166,12 @@ const uploadResumeController = async (req, res) => {
             resumeVersion,
         })
     } catch (error) {
+        if (error.name === "ValidationError" || error.name === "CastError") {
+            return res.status(400).json({
+                success: false,
+                message: error.message || "Invalid resume data.",
+            });
+        }
         console.error("uploadResumeController error:", error)
         return res.status(500).json({ success: false, message: "Failed to upload resume due to server error." })
     }
@@ -141,21 +244,13 @@ const updateParsedDataController = async (req, res) => {
             ...updates,
         }
 
-        // Validate merged data
-        const { validateAndNormalizeParsedData } = require("../services/resumeParsing.service.js")
-        const validation = validateAndNormalizeParsedData(mergedData)
-
-        if (!validation.success) {
-            return res.status(400).json({ success: false, message: "Invalid parsed data.", errors: validation.errors })
-        }
-
-        resume.parsedData = validation.data
+        resume.parsedData = sanitizeParsedData(mergedData)
         resume.analysisHistory.push({
             extractedAt: new Date(),
             modelVersion: "manual-edit",
             confidence: 1,
             sectionsExtracted: Object.keys(updates),
-            warnings: validation.warnings || [],
+            warnings: [],
         })
 
         await resume.save()
@@ -166,6 +261,12 @@ const updateParsedDataController = async (req, res) => {
             resumeVersion: resume,
         })
     } catch (error) {
+        if (error.name === "ValidationError" || error.name === "CastError") {
+            return res.status(400).json({
+                success: false,
+                message: error.message || "Invalid resume data.",
+            });
+        }
         console.error("updateParsedDataController error:", error)
         return res.status(500).json({ success: false, message: "Failed to update parsed resume data." })
     }
@@ -259,23 +360,30 @@ const reparseResumeController = async (req, res) => {
         }
 
         // Re-parse using the stored fileBuffer
-        const fileBuffer = resume.fileBuffer || (resume.rawText ? Buffer.from(resume.rawText, 'utf-8') : null);
-        if (!fileBuffer) {
+        if (!resume.fileBuffer) {
             return res.status(400).json({
                 success: false,
                 message: "No file data available for re-parsing. Please re-upload the file.",
             })
         }
 
-        const parseResult = await parseResume(fileBuffer, resume.originalMimeType)
+        const parseResult = await parseResumeDeterministic(resume.fileBuffer, resume.originalMimeType)
+        const { parsedData, rawText, parseMeta } = parseResult
 
-        // Update the resume with new parsed data
-        const { parsedData, rawText, analysisMetadata, metadata } = parseResult
-        resume.parsedData = parsedData
+        resume.parsedData = sanitizeParsedData(parsedData)
         resume.rawText = rawText
-        resume.analysisHistory.push(analysisMetadata)
-        resume.metadata = metadata
-        resume.modelVersion = analysisMetadata.modelVersion
+        resume.metadata = parseMeta.metadata
+        resume.parseStatus = parseMeta.parseStatus
+        resume.parseWarnings = parseMeta.parseWarnings
+        resume.analysisHistory.push({
+            extractedAt: new Date(),
+            modelVersion: "deterministic-parser-v1",
+            confidence: parseMeta.confidence,
+            sectionsExtracted: parseMeta.sectionsExtracted,
+            warnings: parseMeta.parseWarnings,
+            analysisType: "reparse_audit",
+            trackAffinity: parseMeta.trackAffinity,
+        })
 
         await resume.save()
 

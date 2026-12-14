@@ -24,6 +24,7 @@ export const ResumeManagement = () => {
         fetchResumes,
         uploadResume,
         getResume,
+        updateResumeData,
         activateResumeVersion,
         deleteResumeVersion,
         setSelectedTrack,
@@ -47,19 +48,14 @@ export const ResumeManagement = () => {
     }, [selectedTrack, fetchResumes]);
 
     const handleUpload = useCallback(async (file, track) => {
-        try {
-            const result = await uploadResume(file, track);
-            setShowUploadModal(false);
-            setActiveResume(result);
-            setViewMode("detail");
-            setEditing(false);
-            return result;
-        } catch (err) {
-            // Error already set in hook state, just close modal
-            console.error("Upload failed:", err.message);
-            setShowUploadModal(false);
-            throw err;
-        }
+        const result = await uploadResume(file, track);
+        setShowUploadModal(false);
+        setActiveResume(result);
+        setActiveVersionId(result._id);
+        setSelectedResumeForView(null);
+        setViewMode("detail");
+        setEditing(false);
+        return result;
     }, [uploadResume, setActiveResume, setViewMode]);
 
     const handleViewResume = useCallback(async (resumeId) => {
@@ -89,18 +85,21 @@ export const ResumeManagement = () => {
     }, [deleteResumeVersion, selectedTrack]);
 
     const handleSaveEdits = useCallback(async (data) => {
-        if (!activeVersionId) return;
-        // The update is handled by useResume hook
+        if (!activeVersionId) {
+            throw new Error("No resume version is selected.")
+        }
+        const track = selectedResumeForView?.track || activeResume?.track || selectedTrack;
+        const updatedResume = await updateResumeData(activeVersionId, track, data);
+        setSelectedResumeForView(updatedResume);
+        setActiveResume(updatedResume);
         setEditing(false);
-    }, [activeVersionId]);
+    }, [activeVersionId, activeResume, selectedResumeForView, selectedTrack, updateResumeData, setActiveResume]);
 
     const handleCancelEdit = useCallback(() => {
         setEditing(false);
-        // Refetch to reset to saved state
-        if (activeVersionId) {
-            getResume(activeVersionId);
-        }
-    }, [activeVersionId, getResume]);
+        setSelectedResumeForView(current => current ? { ...current } : current);
+        setActiveResume(current => current ? { ...current } : current);
+    }, [setActiveResume]);
 
     const handleNewUpload = useCallback(() => {
         setShowUploadModal(true);
@@ -160,11 +159,10 @@ export const ResumeManagement = () => {
                                         setShowUploadModal(false);
                                         setViewMode("list");
                                     }}
-                                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                                        track.id === selectedTrack
-                                            ? "bg-blue-600 text-white"
-                                            : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
-                                    }`}
+                                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${track.id === selectedTrack
+                                        ? "bg-blue-600 text-white"
+                                        : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
+                                        }`}
                                 >
                                     {track.icon} {track.label}
                                 </button>
@@ -219,11 +217,10 @@ export const ResumeManagement = () => {
                                     aria-selected={isActive}
                                     aria-controls={`panel-${track.id}`}
                                     onClick={() => setSelectedTrack(track.id)}
-                                    className={`px-4 py-3 rounded-t-lg font-medium text-sm transition-all ${
-                                        isActive
-                                            ? "bg-white dark:bg-gray-800 text-blue-600 dark:text-blue-400 border-b-2 border-blue-600"
-                                            : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50"
-                                    }`}
+                                    className={`px-4 py-3 rounded-t-lg font-medium text-sm transition-all ${isActive
+                                        ? "bg-white dark:bg-gray-800 text-blue-600 dark:text-blue-400 border-b-2 border-blue-600"
+                                        : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50"
+                                        }`}
                                 >
                                     <span className="flex items-center gap-2">
                                         <span>{track.icon}</span>

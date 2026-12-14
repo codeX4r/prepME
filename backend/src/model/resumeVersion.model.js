@@ -1,5 +1,15 @@
 const mongoose = require("mongoose")
 
+const VALID_EXPERIENCE_LEVELS = ["Fresher", "EntryLevel", "MidLevel", "SeniorLevel"];
+
+const normalizeExperienceLevel = (val) => {
+    if (typeof val !== "string") return undefined;
+    const cleaned = val.trim();
+    if (!cleaned || /^(n\/a|none|null|undefined)$/i.test(cleaned)) return undefined;
+    if (VALID_EXPERIENCE_LEVELS.includes(cleaned)) return cleaned;
+    return undefined;
+};
+
 const parsedResumeSchema = new mongoose.Schema(
     {
         personalDetails: {
@@ -35,6 +45,18 @@ const parsedResumeSchema = new mongoose.Schema(
             currentlyWorking: { type: Boolean, default: false },
             summary: { type: String, trim: true },
         }],
+        projects: [{
+            title: { type: String, trim: true },
+            organization: { type: String, trim: true },
+            description: { type: String, trim: true },
+            techStack: [{ type: String, trim: true }],
+            liveUrl: { type: String, trim: true },
+            repoUrl: { type: String, trim: true },
+            startDate: { type: Date },
+            endDate: { type: Date },
+            currentlyWorking: { type: Boolean, default: false },
+            highlights: [{ type: String, trim: true }],
+        }],
         certifications: [{
             name: { type: String, trim: true },
             issuer: { type: String, trim: true },
@@ -55,7 +77,11 @@ const parsedResumeSchema = new mongoose.Schema(
             summary: { type: String, trim: true },
         },
         targetRoles: [String],
-        experienceLevel: { type: String, enum: ["Fresher", "EntryLevel", "MidLevel", "SeniorLevel"] },
+        experienceLevel: {
+            type: String,
+            enum: VALID_EXPERIENCE_LEVELS,
+            set: normalizeExperienceLevel,
+        },
     },
     { _id: false }
 )
@@ -100,6 +126,8 @@ const resumeVersionSchema = new mongoose.Schema(
         parsedData: { type: parsedResumeSchema, required: true },
         rawText: { type: String },
         fileBuffer: { type: Buffer, required: true },
+        parseStatus: { type: String, enum: ["parsed", "partial", "failed"], default: "parsed" },
+        parseWarnings: { type: [String], default: [] },
         analysisHistory: [analysisHistorySchema],
         metadata: {
             pageCount: { type: Number },

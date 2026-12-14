@@ -186,6 +186,22 @@ const resumeUploadSchema = z.object({
     }),
 })
 
+const isValidResumeUrl = (value) => {
+    try {
+        const candidate = /^https?:\/\//i.test(value) ? value : `https://${value}`
+        const url = new URL(candidate)
+        return ["http:", "https:"].includes(url.protocol)
+            && (url.hostname.includes(".") || url.hostname === "localhost")
+    } catch {
+        return false
+    }
+}
+const resumeUrlSchema = z.union([
+    z.string().refine((value) => value === "" || isValidResumeUrl(value), "Invalid URL"),
+    z.null(),
+]).optional()
+const resumeDateString = z.union([z.literal(""), dateString, z.null()]).optional()
+
 const resumeUpdateSchema = z.object({
     params: z.object({
         resumeId: z.string().min(1, "Resume ID is required"),
@@ -196,55 +212,67 @@ const resumeUpdateSchema = z.object({
             headline: z.string().trim().max(150).optional(),
             location: z.string().trim().max(100).optional(),
             phone: z.string().trim().max(30).optional(),
-            portfolioUrl: z.string().url().optional().nullable(),
-            email: z.string().email().optional(),
+            portfolioUrl: resumeUrlSchema,
+            email: z.union([z.string().email(), z.literal("")]).optional(),
             bio: z.string().trim().max(500).optional(),
         }).optional(),
         education: z.array(z.object({
-            degree: z.string().trim().min(1).max(100),
+            degree: z.string().trim().max(100).optional(),
             branch: z.string().trim().max(100).optional(),
-            institution: z.string().trim().min(1).max(150),
-            startDate: z.string().optional(),
-            endDate: z.string().optional(),
-            graduationYear: z.number().int().min(1950).max(2100).optional(),
+            institution: z.string().trim().max(150).optional(),
+            startDate: resumeDateString,
+            endDate: resumeDateString,
+            graduationYear: z.union([z.number().int().min(1950).max(2100), z.null()]).optional(),
             score: z.string().trim().max(20).optional(),
             currentlyStudying: z.boolean().optional(),
         })).optional(),
         skills: z.array(z.object({
-            name: z.string().trim().min(1).max(50),
+            name: z.string().trim().max(50).optional(),
             proficiency: z.enum(["Beginner", "Intermediate", "Advanced"]).default("Beginner"),
             category: z.string().trim().max(50).optional(),
         })).optional(),
         experience: z.array(z.object({
-            title: z.string().trim().min(1).max(100),
-            organization: z.string().trim().min(1).max(150),
-            type: z.enum(["Internship", "Full-time", "Freelance", "Project"]),
-            startDate: z.string().min(1),
-            endDate: z.string().optional(),
+            title: z.string().trim().max(100).optional(),
+            organization: z.string().trim().max(150).optional(),
+            type: z.enum(["Internship", "Full-time", "Freelance", "Project"]).optional(),
+            startDate: resumeDateString,
+            endDate: resumeDateString,
             currentlyWorking: z.boolean().optional(),
             summary: z.string().trim().max(1000).optional(),
         })).optional(),
+        projects: z.array(z.object({
+            title: z.string().trim().max(150).optional(),
+            organization: z.string().trim().max(150).optional(),
+            description: z.string().trim().max(2000).optional(),
+            techStack: z.array(z.string().trim().max(60)).optional(),
+            liveUrl: resumeUrlSchema,
+            repoUrl: resumeUrlSchema,
+            startDate: resumeDateString,
+            endDate: resumeDateString,
+            currentlyWorking: z.boolean().optional(),
+            highlights: z.array(z.string().trim().max(500)).optional(),
+        })).optional(),
         certifications: z.array(z.object({
-            name: z.string().trim().min(1).max(150),
-            issuer: z.string().trim().min(1).max(150),
-            issueDate: z.string().min(1),
-            credentialUrl: z.string().url().optional().nullable(),
+            name: z.string().trim().max(150).optional(),
+            issuer: z.string().trim().max(150).optional(),
+            issueDate: resumeDateString,
+            credentialUrl: resumeUrlSchema,
             credentialId: z.string().trim().max(100).optional(),
-            expiryDate: z.string().optional(),
+            expiryDate: resumeDateString,
         })).optional(),
         githubProfile: z.object({
             username: z.string().trim().max(100).optional(),
-            url: z.string().url().optional().nullable(),
+            url: resumeUrlSchema,
             featuredStack: z.string().trim().max(200).optional(),
             notes: z.string().trim().max(500).optional(),
         }).optional(),
         linkedinProfile: z.object({
-            url: z.string().url().optional().nullable(),
+            url: resumeUrlSchema,
             headline: z.string().trim().max(200).optional(),
             summary: z.string().trim().max(500).optional(),
         }).optional(),
         targetRoles: z.array(z.string()).optional(),
-        experienceLevel: z.enum(["Fresher", "EntryLevel", "MidLevel", "SeniorLevel"]).optional(),
+        experienceLevel: z.union([z.enum(["Fresher", "EntryLevel", "MidLevel", "SeniorLevel"]), z.literal("")]).optional(),
     }),
 })
 

@@ -1,5 +1,5 @@
-import { useState, useCallback, useMemo } from "react";
-import { FaEdit, FaSave, FaTimes, FaPlus, FaTrashAlt, FaChevronDown, FaChevronRight, FaCheckCircle, FaClock, FaUniversity, FaBriefcase, FaAward, FaCode, FaLinkedin, FaGithub, FaMapMarkerAlt, FaPhone, FaEnvelope, FaGlobe } from "react-icons/fa";
+import { useState, useCallback, useEffect } from "react";
+import { FaSave, FaPlus, FaTrashAlt, FaChevronDown, FaChevronRight, FaClock, FaUniversity, FaBriefcase, FaAward, FaCode, FaLinkedin, FaGithub, FaMapMarkerAlt, FaPhone, FaEnvelope, FaGlobe, FaSpinner, FaFilePdf } from "react-icons/fa";
 
 const PROFICIENCY_LEVELS = ["Beginner", "Intermediate", "Advanced"];
 const EXPERIENCE_TYPES = ["Internship", "Full-time", "Freelance", "Project"];
@@ -104,10 +104,9 @@ const ArrayEditor = ({
     renderEmpty,
     defaultOpen = true,
     disabled = false,
-    addButtonLabel = "Add Item"
+    addButtonLabel = "Add Item",
+    createItem = () => ({})
 }) => {
-    const [isOpen, setIsOpen] = useState(defaultOpen);
-
     return (
         <SectionCard title={title} icon={icon} defaultOpen={defaultOpen}>
             <div className="space-y-4">
@@ -132,7 +131,7 @@ const ArrayEditor = ({
                 {!disabled && (
                     <button
                         type="button"
-                        onClick={() => onChange([...items, renderItem(null, items.length, () => {}, () => {})])}
+                        onClick={() => onChange([...items, createItem()])}
                         className="w-full py-2 px-4 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg text-gray-600 dark:text-gray-400 hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 transition-colors flex items-center justify-center gap-2"
                     >
                         <FaPlus size={18} /> {addButtonLabel}
@@ -159,19 +158,49 @@ export const ParsedResumeViewer = ({
     isEditing = false,
     readOnly = false
 }) => {
-    const [data, setData] = useState({
-        personalDetails: resume?.parsedData?.personalDetails || {},
-        education: resume?.parsedData?.education || [],
-        skills: resume?.parsedData?.skills || [],
-        experience: resume?.parsedData?.experience || [],
-        certifications: resume?.parsedData?.certifications || [],
-        githubProfile: resume?.parsedData?.githubProfile || {},
-        linkedinProfile: resume?.parsedData?.linkedinProfile || {},
-        targetRoles: resume?.parsedData?.targetRoles || [],
-        experienceLevel: resume?.parsedData?.experienceLevel || "",
-    });
+    const createResumeData = useCallback((resumeData) => {
+        const parsedData = resumeData?.parsedData || {};
+        const experience = Array.isArray(parsedData.experience) ? parsedData.experience : [];
+        const projects = Array.isArray(parsedData.projects) ? parsedData.projects : [];
+        const projectKeys = new Set(projects.map(project => `${project.title?.trim().toLowerCase()}|${formatDate(project.startDate)}`));
+        const legacyProjects = experience
+            .filter(entry => entry.type === "Project" && entry.title)
+            .filter(entry => !projectKeys.has(`${entry.title.trim().toLowerCase()}|${formatDate(entry.startDate)}`))
+            .map(entry => ({
+                title: entry.title,
+                organization: entry.organization || "",
+                description: entry.summary || "",
+                techStack: [],
+                liveUrl: "",
+                repoUrl: "",
+                startDate: entry.startDate || "",
+                endDate: entry.endDate || "",
+                currentlyWorking: Boolean(entry.currentlyWorking),
+                highlights: entry.summary ? entry.summary.split(/\r?\n/).filter(Boolean) : [],
+            }));
+
+        return {
+            personalDetails: parsedData.personalDetails || {},
+            education: Array.isArray(parsedData.education) ? parsedData.education : [],
+            skills: Array.isArray(parsedData.skills) ? parsedData.skills : [],
+            experience: experience.filter(entry => entry.type !== "Project"),
+            projects: [...projects, ...legacyProjects],
+            certifications: Array.isArray(parsedData.certifications) ? parsedData.certifications : [],
+            githubProfile: parsedData.githubProfile || {},
+            linkedinProfile: parsedData.linkedinProfile || {},
+            targetRoles: Array.isArray(parsedData.targetRoles) ? parsedData.targetRoles : [],
+            experienceLevel: parsedData.experienceLevel || "",
+        };
+    }, []);
+    const [data, setData] = useState(() => createResumeData(resume));
 
     const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState("");
+
+    useEffect(() => {
+        setData(createResumeData(resume));
+        setSaveError("");
+    }, [createResumeData, resume]);
 
     const updateField = useCallback((section, field, value) => {
         setData(prev => ({
@@ -183,34 +212,13 @@ export const ParsedResumeViewer = ({
         }));
     }, []);
 
-    const updateArrayItem = useCallback((section, index, newItem) => {
-        setData(prev => {
-            const updated = [...prev[section]];
-            updated[index] = newItem;
-            return { ...prev, [section]: updated };
-        });
-    }, []);
-
-    const addArrayItem = useCallback((section, newItem) => {
-        setData(prev => ({
-            ...prev,
-            [section]: [...prev[section], newItem],
-        }));
-    }, []);
-
-    const removeArrayItem = useCallback((section, index) => {
-        setData(prev => {
-            const updated = prev[section].filter((_, i) => i !== index);
-            return { ...prev, [section]: updated };
-        });
-    }, []);
-
     const handleSave = useCallback(async () => {
         setSaving(true);
+        setSaveError("");
         try {
             await onSave(data);
         } catch (err) {
-            console.error("Save failed:", err);
+            setSaveError(err.message || "Failed to save resume changes. Please try again.");
         } finally {
             setSaving(false);
         }
@@ -337,7 +345,9 @@ export const ParsedResumeViewer = ({
                     <p className="text-sm text-gray-400 dark:text-gray-500 ml-6">
                         {formatDate(exp.startDate)} - {exp.currentlyWorking ? "Present" : (exp.endDate ? formatDate(exp.endDate) : "")}
                     </p>
-                    {exp.summary && <p className="text-gray-600 dark:text-gray-400 ml-6 mt-2">{exp.summary}</p>}
+                    {exp.summary && (
+                        <p className="text-gray-600 dark:text-gray-400 ml-6 mt-2 whitespace-pre-line">{exp.summary}</p>
+                    )}
                 </div>
             );
         }
@@ -353,14 +363,14 @@ export const ParsedResumeViewer = ({
                     options={EXPERIENCE_TYPES}
                     disabled={disabled}
                 />
-                <SelectField label="Start Date" value={formatDate(exp.startDate)} onChange={v => onUpdate({ ...exp, startDate: v })} options={[]} placeholder="YYYY-MM-DD" disabled={disabled} />
-                <SelectField label="End Date" value={formatDate(exp.endDate)} onChange={v => onUpdate({ ...exp, endDate: v })} options={[]} placeholder="YYYY-MM-DD" disabled={disabled} />
+                <EditableField label="Start Date" value={formatDate(exp.startDate)} onChange={v => onUpdate({ ...exp, startDate: v })} type="date" disabled={disabled} />
+                <EditableField label="End Date" value={formatDate(exp.endDate)} onChange={v => onUpdate({ ...exp, endDate: v })} type="date" disabled={disabled || exp.currentlyWorking} />
                 <div className="flex items-center gap-2">
                     <input
                         type="checkbox"
                         id={`currentlyWorking-${index}`}
                         checked={exp.currentlyWorking}
-                        onChange={e => onUpdate({ ...exp, currentlyWorking: e.target.checked })}
+                        onChange={e => onUpdate({ ...exp, currentlyWorking: e.target.checked, endDate: e.target.checked ? "" : exp.endDate })}
                         disabled={disabled}
                         className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                     />
@@ -374,6 +384,110 @@ export const ParsedResumeViewer = ({
                         disabled={disabled}
                         className="text-red-500 hover:text-red-700 p-2 self-end"
                         aria-label="Delete experience"
+                    >
+                        <FaTrashAlt size={18} />
+                    </button>
+                )}
+            </div>
+        );
+    };
+
+    const renderProject = (item, index, onUpdate, onDelete) => {
+        const project = item || {
+            title: "",
+            organization: "",
+            description: "",
+            techStack: [],
+            liveUrl: "",
+            repoUrl: "",
+            startDate: "",
+            endDate: "",
+            currentlyWorking: false,
+            highlights: [],
+        };
+        const disabled = readOnly || !isEditing;
+
+        if (!isEditing) {
+            return (
+                <div className="space-y-3">
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <FaCode className="text-blue-500" size={18} />
+                        <span className="font-medium text-gray-900 dark:text-white">{project.title}</span>
+                        {project.organization && <span className="text-gray-500 dark:text-gray-400">{project.organization}</span>}
+                    </div>
+                    {(project.startDate || project.endDate || project.currentlyWorking) && (
+                        <p className="text-sm text-gray-400 dark:text-gray-500 ml-6">
+                            {formatDate(project.startDate)} - {project.currentlyWorking ? "Present" : formatDate(project.endDate)}
+                        </p>
+                    )}
+                    {project.techStack?.length > 0 && (
+                        <div className="flex flex-wrap gap-2 ml-6">
+                            {project.techStack.map((technology, technologyIndex) => (
+                                <span key={`${technology}-${technologyIndex}`} className="px-2 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-full text-xs">
+                                    {technology}
+                                </span>
+                            ))}
+                        </div>
+                    )}
+                    {project.description && <p className="text-gray-600 dark:text-gray-400 ml-6 whitespace-pre-line">{project.description}</p>}
+                    {project.highlights?.length > 0 && (
+                        <ul className="list-disc ml-10 text-gray-600 dark:text-gray-400 space-y-1">
+                            {project.highlights.map((highlight, highlightIndex) => <li key={`${highlight}-${highlightIndex}`}>{highlight}</li>)}
+                        </ul>
+                    )}
+                    {(project.liveUrl || project.repoUrl) && (
+                        <div className="flex flex-wrap gap-4 ml-6 text-sm">
+                            {project.liveUrl && <a className="text-blue-600 dark:text-blue-400 hover:underline" href={project.liveUrl} target="_blank" rel="noopener noreferrer">Live project</a>}
+                            {project.repoUrl && <a className="text-blue-600 dark:text-blue-400 hover:underline" href={project.repoUrl} target="_blank" rel="noopener noreferrer">Source code</a>}
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        return (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <EditableField label="Project Title" value={project.title} onChange={v => onUpdate({ ...project, title: v })} required disabled={disabled} />
+                <EditableField label="Organization / Context" value={project.organization} onChange={v => onUpdate({ ...project, organization: v })} placeholder="Personal, academic, or organization" disabled={disabled} />
+                <EditableField
+                    label="Tech Stack"
+                    value={(project.techStack || []).join(", ")}
+                    onChange={v => onUpdate({ ...project, techStack: v.split(",").map(item => item.trim()).filter(Boolean) })}
+                    placeholder="React, Node.js, MongoDB"
+                    disabled={disabled}
+                />
+                <EditableField label="Live URL" value={project.liveUrl} onChange={v => onUpdate({ ...project, liveUrl: v })} type="url" disabled={disabled} />
+                <EditableField label="Repository URL" value={project.repoUrl} onChange={v => onUpdate({ ...project, repoUrl: v })} type="url" disabled={disabled} />
+                <EditableField label="Start Date" value={formatDate(project.startDate)} onChange={v => onUpdate({ ...project, startDate: v })} type="date" disabled={disabled} />
+                <EditableField label="End Date" value={formatDate(project.endDate)} onChange={v => onUpdate({ ...project, endDate: v })} type="date" disabled={disabled || project.currentlyWorking} />
+                <div className="flex items-center gap-2">
+                    <input
+                        type="checkbox"
+                        id={`projectCurrentlyWorking-${index}`}
+                        checked={Boolean(project.currentlyWorking)}
+                        onChange={e => onUpdate({ ...project, currentlyWorking: e.target.checked, endDate: e.target.checked ? "" : project.endDate })}
+                        disabled={disabled}
+                        className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                    />
+                    <label htmlFor={`projectCurrentlyWorking-${index}`} className="text-sm text-gray-700 dark:text-gray-300">Ongoing project</label>
+                </div>
+                <div className="md:col-span-2">
+                    <EditableTextarea label="Summary" value={project.description} onChange={v => onUpdate({ ...project, description: v })} placeholder="What the project does and your contribution" disabled={disabled} />
+                    <EditableTextarea
+                        label="Highlights"
+                        value={(project.highlights || []).join("\n")}
+                        onChange={v => onUpdate({ ...project, highlights: v.split("\n").map(item => item.trim()).filter(Boolean) })}
+                        placeholder="One achievement per line"
+                        disabled={disabled}
+                    />
+                </div>
+                {!readOnly && isEditing && (
+                    <button
+                        type="button"
+                        onClick={onDelete}
+                        disabled={disabled}
+                        className="text-red-500 hover:text-red-700 p-2 self-end"
+                        aria-label="Delete project"
                     >
                         <FaTrashAlt size={18} />
                     </button>
@@ -423,7 +537,8 @@ export const ParsedResumeViewer = ({
 
     const emptyEducation = () => <p className="text-gray-500 dark:text-gray-400">No education entries yet. Add your degrees and certifications.</p>;
     const emptySkills = () => <p className="text-gray-500 dark:text-gray-400">No skills listed. Add your technical and soft skills.</p>;
-    const emptyExperience = () => <p className="text-gray-500 dark:text-gray-400">No work experience added. Include internships, full-time roles, and projects.</p>;
+    const emptyExperience = () => <p className="text-gray-500 dark:text-gray-400">No work experience added yet.</p>;
+    const emptyProjects = () => <p className="text-gray-500 dark:text-gray-400">No projects added yet.</p>;
     const emptyCertifications = () => <p className="text-gray-500 dark:text-gray-400">No certifications yet. Add professional certifications and credentials.</p>;
 
     if (!resume) {
@@ -484,6 +599,11 @@ export const ParsedResumeViewer = ({
                     </div>
                 )}
             </div>
+            {saveError && (
+                <p className="p-3 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400" role="alert">
+                    {saveError}
+                </p>
+            )}
 
             {/* Personal Details */}
             <SectionCard title="Personal Details" icon={<FaMapMarkerAlt size={20} />} defaultOpen={true}>
@@ -726,6 +846,7 @@ export const ParsedResumeViewer = ({
                 onChange={arr => setData(prev => ({ ...prev, education: arr }))}
                 renderItem={renderEducation}
                 renderEmpty={emptyEducation}
+                createItem={() => ({ degree: "", institution: "", branch: "", startDate: "", endDate: "", graduationYear: "", score: "", currentlyStudying: false })}
                 disabled={readOnly || !isEditing}
                 addButtonLabel="Add Education"
             />
@@ -738,20 +859,35 @@ export const ParsedResumeViewer = ({
                 onChange={arr => setData(prev => ({ ...prev, skills: arr }))}
                 renderItem={renderSkill}
                 renderEmpty={emptySkills}
+                createItem={() => ({ name: "", proficiency: "Intermediate", category: "" })}
                 disabled={readOnly || !isEditing}
                 addButtonLabel="Add Skill"
             />
 
             {/* Experience */}
             <ArrayEditor
-                title="Experience"
+                title="Work Experience"
                 icon={<FaBriefcase size={20} />}
                 items={data.experience}
                 onChange={arr => setData(prev => ({ ...prev, experience: arr }))}
                 renderItem={renderExperience}
                 renderEmpty={emptyExperience}
+                createItem={() => ({ title: "", organization: "", type: "Full-time", startDate: "", endDate: "", currentlyWorking: false, summary: "" })}
                 disabled={readOnly || !isEditing}
                 addButtonLabel="Add Experience"
+            />
+
+            {/* Projects */}
+            <ArrayEditor
+                title="Projects"
+                icon={<FaCode size={20} />}
+                items={data.projects}
+                onChange={arr => setData(prev => ({ ...prev, projects: arr }))}
+                renderItem={renderProject}
+                renderEmpty={emptyProjects}
+                createItem={() => ({ title: "", organization: "", description: "", techStack: [], liveUrl: "", repoUrl: "", startDate: "", endDate: "", currentlyWorking: false, highlights: [] })}
+                disabled={readOnly || !isEditing}
+                addButtonLabel="Add Project"
             />
 
             {/* Certifications */}
@@ -762,6 +898,7 @@ export const ParsedResumeViewer = ({
                 onChange={arr => setData(prev => ({ ...prev, certifications: arr }))}
                 renderItem={renderCertification}
                 renderEmpty={emptyCertifications}
+                createItem={() => ({ name: "", issuer: "", issueDate: "", credentialUrl: "", credentialId: "", expiryDate: "" })}
                 disabled={readOnly || !isEditing}
                 addButtonLabel="Add Certification"
             />

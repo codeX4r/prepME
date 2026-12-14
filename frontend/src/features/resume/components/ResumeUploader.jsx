@@ -1,5 +1,5 @@
-import { useState, useCallback, useRef } from "react";
-import { FaFilePdf, FaFileWord, FaUpload, FaSpinner, FaCheckCircle, FaExclamationTriangle, FaTrashAlt, FaEye } from "react-icons/fa";
+import { useState, useCallback, useRef, useEffect } from "react";
+import { FaFilePdf, FaFileWord, FaUpload, FaSpinner, FaCheckCircle, FaExclamationTriangle, FaTrashAlt } from "react-icons/fa";
 
 const TRACKS = [
     { id: "target", label: "Target Role", description: "Tailored for a specific job application", icon: "🎯" },
@@ -18,6 +18,12 @@ export const ResumeUploader = ({ onUpload, disabled, track: initialTrack }) => {
     const [error, setError] = useState(null);
     const [file, setFile] = useState(null);
     const fileInputRef = useRef(null);
+
+    useEffect(() => {
+        if (initialTrack) {
+            setSelectedTrack(initialTrack);
+        }
+    }, [initialTrack]);
 
     const validateFile = useCallback((f) => {
         if (!ALLOWED_TYPES.includes(f.type)) {
@@ -61,27 +67,27 @@ export const ResumeUploader = ({ onUpload, disabled, track: initialTrack }) => {
         if (!file || uploading) return;
 
         setUploading(true);
-        setProgress(0);
+        setProgress(10);
         setError(null);
 
+        const progressInterval = setInterval(() => {
+            setProgress((prev) => Math.min(prev + 10, 90));
+        }, 200);
+
         try {
-            // Simulate progress for better UX
-            const progressInterval = setInterval(() => {
-                setProgress(prev => Math.min(prev + 10, 90));
-            }, 200);
-
             const result = await onUpload(file, selectedTrack);
-
             clearInterval(progressInterval);
             setProgress(100);
             setFile(null);
+            if (fileInputRef.current) {
+                fileInputRef.current.value = "";
+            }
             setTimeout(() => setProgress(0), 500);
-
             return result;
         } catch (err) {
+            clearInterval(progressInterval);
             setError(err.message || "Upload failed");
             setProgress(0);
-            throw err;
         } finally {
             setUploading(false);
         }
@@ -117,11 +123,10 @@ export const ResumeUploader = ({ onUpload, disabled, track: initialTrack }) => {
                             aria-checked={selectedTrack === track.id}
                             onClick={() => !disabled && setSelectedTrack(track.id)}
                             disabled={disabled || uploading}
-                            className={`relative p-4 rounded-lg border-2 transition-all ${
-                                selectedTrack === track.id
-                                    ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
-                                    : "border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600"
-                            } ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
+                            className={`relative p-4 rounded-lg border-2 transition-all ${selectedTrack === track.id
+                                ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
+                                : "border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600"
+                                } ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
                         >
                             <div className="text-2xl mb-2">{track.icon}</div>
                             <div className="font-medium text-gray-900 dark:text-white">{track.label}</div>
@@ -137,18 +142,14 @@ export const ResumeUploader = ({ onUpload, disabled, track: initialTrack }) => {
             </div>
 
             <div
-                className={`relative border-2 border-dashed rounded-xl p-8 text-center transition-colors ${
-                    dragActive
-                        ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
-                        : "border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500"
-                } ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
+                className={`relative border-2 border-dashed rounded-xl p-8 text-center transition-colors ${dragActive
+                    ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
+                    : "border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500"
+                    } ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
                 onDragEnter={handleDrag}
                 onDragLeave={handleDrag}
                 onDragOver={handleDrag}
                 onDrop={handleDrop}
-                role="button"
-                tabIndex={disabled ? -1 : 0}
-                onKeyDown={(e) => !disabled && (e.key === "Enter" || e.key === " ") && fileInputRef.current?.click()}
                 aria-label="Drag and drop area for resume upload"
             >
                 <input
@@ -162,13 +163,12 @@ export const ResumeUploader = ({ onUpload, disabled, track: initialTrack }) => {
                 />
 
                 {file ? (
-                    <div className="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
+                    <div className="relative z-10 flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
                         <div className="flex items-center gap-4">
-                            <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${
-                                file.type === "application/pdf"
-                                    ? "bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400"
-                                    : "bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
-                            }`}>
+                            <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${file.type === "application/pdf"
+                                ? "bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400"
+                                : "bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
+                                }`}>
                                 {file.type === "application/pdf" ? <FaFilePdf size={24} /> : <FaFileWord size={24} />}
                             </div>
                             <div className="text-left">
@@ -189,7 +189,7 @@ export const ResumeUploader = ({ onUpload, disabled, track: initialTrack }) => {
                         </button>
                     </div>
                 ) : (
-                    <div className="space-y-3">
+                    <div className="space-y-3 pointer-events-none">
                         <div className="w-16 h-16 mx-auto rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center">
                             <FaUpload size={32} className="text-gray-400 dark:text-gray-500" />
                         </div>
